@@ -6,7 +6,6 @@ import { format } from "date-fns"
 import { Calendar } from "@/components/ui/calendar"
 import { WhatsAppButton } from "@/components/students/whatsapp-button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Check, X, BookOpen } from "lucide-react"
 import { upsertAttendance } from "@/lib/actions/attendance"
 import { useRouter } from "next/navigation"
@@ -193,12 +192,10 @@ function StudentAttendanceCard({
     const limit = student.monthlyQuota || 12
     const completed = monthlyCounts[student.id] || 0
     const remaining = Math.max(0, limit - completed)
-    const extra = Math.max(0, completed - limit)
     const pct = Math.min(100, (completed / limit) * 100)
     const isPresent = status === "PRESENT"
     const isAbsent = status === "ABSENT"
-    const isExtra = student.monthlyQuota !== 0 && isPresent && extra > 0
-    const isWarning = !isExtra && remaining <= 2 && remaining > 0
+    const isWarning = remaining <= 2 && remaining > 0
 
     return (
         <div className={cn("flex items-center gap-3 p-3 rounded-xl border bg-card", !isScheduled && !status && "border-dashed")}>
@@ -214,11 +211,7 @@ function StudentAttendanceCard({
             <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 mb-1">
                     <p className="font-semibold text-sm truncate">{student.name}</p>
-                    {isExtra && (
-                        <Badge variant="outline" className="text-xs h-4 px-1.5 border-border text-foreground">
-                            Extra
-                        </Badge>
-                    )}
+
                 </div>
                 {student.monthlyQuota === 0 ? <span className="text-xs">{completed} attended on plan</span> : <div className="flex items-center gap-2">
                     <div className="h-1.5 flex-1 bg-muted rounded-full overflow-hidden max-w-[80px]">

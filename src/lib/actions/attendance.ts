@@ -98,12 +98,10 @@ export async function upsertAttendance(rawStudentId: string, rawDate: Date, rawS
         }
 
         const sessions = (await capabilities()).keys
-        const relations = await billingRelations()
         const conflict = await prisma.$transaction(async tx => {
             const student = await tx.student.findUnique({
                 where: { id: studentId },
-                select: { id: true, teacherId: true, monthlyQuota: true, joiningDate: true, isActive: true, monthlyFee: true, ...relations,
-                    attendance: { select: { date: true, status: true }, where: { status: "PRESENT", NOT: { date: normalizedDate, sessionKey: sessions ? "daily" : undefined } } } }
+                select: { id: true, teacherId: true, joiningDate: true, isActive: true }
             })
 
             if (!student || student.teacherId !== session.user.id) {
@@ -118,9 +116,8 @@ export async function upsertAttendance(rawStudentId: string, rawDate: Date, rawS
                 return { success: false, error: "Cannot mark attendance before student joining date" }
             }
 
-            const isExtra = status === "PRESENT" && ledger({
-                ...student, attendance: [...student.attendance, { date: normalizedDate, status }],
-            }).due > 0
+            // Package usage is derived from attendance. Clear obsolete daily flags on edit.
+            const isExtra = false
 
             if (sessions) {
                 await tx.attendance.upsert({

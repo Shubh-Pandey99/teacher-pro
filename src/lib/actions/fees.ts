@@ -3,7 +3,7 @@
 
 import { createHash } from "node:crypto"
 import { Prisma } from "@prisma/client"
-import { ledger, minor } from "@/lib/billing"
+import { ledger, periodPayments } from "@/lib/billing"
 import { capabilities, billingRelations, paymentFields } from "@/lib/session-schema"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/auth"
@@ -34,18 +34,14 @@ export async function getFeeStatus(month: number, year: number) {
 
         return studentsWithData.map((student) => {
             const { progress, due: remaining, active, status, paid: totalPaid } = ledger(student)
-            // 2. Calculate month-specific paid (for UI indicator only)
-            const paidThisMonth = student.payments.filter(p => {
-                const d = new Date(p.monthPaidFor)
-                return d.getUTCFullYear() === year && d.getUTCMonth() === month
-            }).reduce((sum, p) => sum + minor(p), 0) / 100
+            const { assigned, received } = periodPayments(student.payments, month, year)
 
             return {
                 ...student,
                 name: student.isActive ? student.name : student.name + " (archived)",
                 monthlyFee: active.paise / 100,
                 totalPaid: Number(totalPaid),
-                paidThisMonth: Number(paidThisMonth),
+                assigned, received,
                 remaining: Number(remaining),
                 status,
                 progress, // Pass the full progress object
