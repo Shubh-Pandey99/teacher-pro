@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/alert-dialog"
 
 interface Payment {
+    refunds?: { id: string }[]
     id: string; refundOf: string | null; student: { name: string }; amount: number
     monthPaidFor: Date; date: Date; notes: string | null
 }
@@ -71,7 +72,8 @@ export function PaymentHistory({ payments }: { payments: Payment[] }) {
                                 </span>
                             </div>
 
-                            {!payment.refundOf && <AlertDialog>
+                            {!!payment.refunds?.length && <span className="text-xs text-muted-foreground">Refund linked</span>}
+                            {!payment.refundOf && !payment.refunds?.length && <AlertDialog>
                                 <AlertDialogTrigger asChild>
                                     <button
                                         aria-label={`Delete payment for ${payment.student.name}`}

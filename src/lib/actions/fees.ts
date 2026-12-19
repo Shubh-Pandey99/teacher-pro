@@ -131,6 +131,14 @@ export async function addPayment(formData: FormData): Promise<ActionResponse> {
     }
 }
 
+async function historyFields() {
+    const fields = await paymentFields()
+    return {
+        ...fields,
+        refunds: fields.refundOf && { select: { id: true }, take: 1 },
+    } as const
+}
+
 export async function getRecentPayments(limit = 10) {
     try {
         const session = await auth()
@@ -143,7 +151,7 @@ export async function getRecentPayments(limit = 10) {
                 }
             },
             select: {
-                ...await paymentFields(),
+                ...await historyFields(),
                 student: {
                     select: {
                         name: true
@@ -167,7 +175,7 @@ export async function deletePayment(paymentId: string): Promise<ActionResponse> 
 
         const payment = await prisma.payment.findUnique({
             where: { id: paymentId },
-            select: { ...await paymentFields(), student: { select: { teacherId: true } } }
+            select: { ...await historyFields(), student: { select: { teacherId: true } } }
         })
 
         if (!payment || payment.student.teacherId !== session.user.id) {
@@ -175,6 +183,7 @@ export async function deletePayment(paymentId: string): Promise<ActionResponse> 
         }
 
         if (payment.refundOf) return { success: false, error: "Refund records must be retained." }
+        if (payment.refunds?.length) return { success: false, error: "Payments with refunds must be retained." }
         await prisma.payment.delete({
             select: { id: true },
             where: { id: paymentId }
@@ -184,6 +193,8 @@ export async function deletePayment(paymentId: string): Promise<ActionResponse> 
 
         return { success: true }
     } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003")
+            return { success: false, error: "Payments with refunds must be retained." }
         console.error("deletePayment Error:", error)
         return { success: false, error: "Failed to delete payment" }
     }

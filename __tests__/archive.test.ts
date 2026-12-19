@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { addPayment } from "@/lib/actions/fees"
+import { addPayment, deletePayment, getRecentPayments } from "@/lib/actions/fees"
 import { expect, it, vi } from "vitest"
 import { prisma } from "@/lib/prisma"
 import { setStudentActive } from "@/lib/actions/student"
@@ -20,6 +20,8 @@ it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgre
             payments: { create: { id: id + "-pay", date: new Date("2025-05-03"), amount: 60, monthPaidFor: date } },
         } })
         await prisma.payment.create({ data: { studentId: owner, date: new Date("2025-06-01"), amount: -10, refundOf: owner + "-pay", monthPaidFor: date } })
+        expect((await deletePayment(owner + "-pay")).error).toBe("Payments with refunds must be retained.")
+        expect((await getRecentPayments()).find(p => p.id === owner + "-pay")?.refunds).toHaveLength(1)
         expect((await setStudentActive(other, false)).success).toBe(false)
         expect((await setStudentActive(owner, false)).success).toBe(true)
         expect((await upsertAttendance(owner, date, "ABSENT")).success).toBe(false)
