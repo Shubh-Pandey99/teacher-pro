@@ -58,7 +58,8 @@ export default async function FeesPage({
 
     const monthName      = format(new Date(currentYear, currentMonth, 1), "MMMM yyyy")
     const totalPending   = studentStatuses.reduce((a, s) => a + Number(s.remaining), 0)
-    const totalCollected = studentStatuses.reduce((a, s) => a + Number(s.paidThisMonth), 0)
+    const totalReceived = studentStatuses.reduce((a, s) => a + s.received, 0)
+    const totalAssigned = studentStatuses.reduce((a, s) => a + s.assigned, 0)
 
     return (
         <div className="space-y-5 pb-24 max-w-7xl mx-auto">
@@ -90,9 +91,10 @@ export default async function FeesPage({
             </nav>
 
             {/* Summary */}
-            <div className="metric-row sm:grid-cols-2">
-                <Metric icon={TrendingUp} label="Collected" value={`₹${totalCollected.toLocaleString("en-IN")}`} detail="For the selected month" />
-                <Metric icon={TrendingDown} label="Pending" value={`₹${totalPending.toLocaleString("en-IN")}`} detail="Across all cycles" />
+            <div className="metric-row sm:grid-cols-3">
+                <Metric icon={TrendingUp} label="Net received" value={`₹${totalReceived.toLocaleString("en-IN")}`} detail="Receipt and refund dates in IST" />
+                <Metric icon={TrendingUp} label="Net assigned" value={`₹${totalAssigned.toLocaleString("en-IN")}`} detail="Assigned to the selected month" />
+                <Metric icon={TrendingDown} label="Current dues" value={`₹${totalPending.toLocaleString("en-IN")}`} detail="Across all cycles" />
             </div>
 
             {/* Main grid */}
@@ -100,7 +102,7 @@ export default async function FeesPage({
 
                 {/* Student Status */}
                 <div className="space-y-2">
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground ml-0.5">Student Status</p>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground ml-0.5">Current student balances</p>
                     {studentStatuses.map((student) => {
                         return (
                             <div

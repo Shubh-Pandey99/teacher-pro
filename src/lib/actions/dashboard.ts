@@ -81,7 +81,7 @@ export async function getDashboardStats() {
                 id: student.id,
                 name: student.isActive ? student.name : student.name + " (archived)",
                 plan: active.kind, monthlyQuota: active.classes,
-                completed: Number(progress.displayCount) // Shows 2/12 if paid, or 14/12 if unpaid
+                completed: Number(progress.displayCount)
             })
         }
 

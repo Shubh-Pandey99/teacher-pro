@@ -16,13 +16,15 @@ it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgre
         for (const id of [owner, other]) await prisma.student.create({ data: {
             id, teacherId: id, name: "Test", monthlyFee: 100, joiningDate: date,
             attendance: { create: { date, status: "PRESENT" } },
-            payments: { create: { id: id + "-pay", amount: 60, monthPaidFor: date } },
+            payments: { create: { id: id + "-pay", date: new Date("2025-05-03"), amount: 60, monthPaidFor: date } },
         } })
-        await prisma.payment.create({ data: { studentId: owner, amount: -10, refundOf: owner + "-pay", monthPaidFor: date } })
+        await prisma.payment.create({ data: { studentId: owner, date: new Date("2025-06-01"), amount: -10, refundOf: owner + "-pay", monthPaidFor: date } })
         expect((await setStudentActive(other, false)).success).toBe(false)
         expect((await setStudentActive(owner, false)).success).toBe(true)
         expect((await upsertAttendance(owner, date, "ABSENT")).success).toBe(false)
-        expect((await getMonthlyReport(3, 2025)).reportData).toMatchObject([{ present: 1, pending: 50, paid: 50 }])
+        expect((await getMonthlyReport(3, 2025)).reportData).toMatchObject([{ present: 1, pending: 50, assigned: 50, received: 0 }])
+        expect((await getMonthlyReport(4, 2025)).summary).toMatchObject({ totalReceived: 60, totalAssigned: 0 })
+        expect((await getMonthlyReport(5, 2025)).summary.totalReceived).toBe(-10)
         expect((await setStudentActive(owner, true)).success).toBe(true)
         expect((await upsertAttendance(owner, date, "ABSENT")).success).toBe(true)
     } finally {

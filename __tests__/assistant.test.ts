@@ -35,7 +35,7 @@ it("uses the signed-in account and computed balances for both lookup and drafts"
 })
 
 it("links to the legacy roll without querying missing sessions", async () => {
-    vi.mocked(capabilities).mockResolvedValueOnce({ lessons: false, keys: false, billing: false, portals: false, undo: false })
+    vi.mocked(capabilities).mockResolvedValueOnce({ workspace: false, courses: false, lessons: false, keys: false, billing: false, portals: false, undo: false })
     const form = new FormData()
     form.set("question", "schedule 2027-01-01")
     vi.mocked(prisma.lesson.findMany).mockClear()

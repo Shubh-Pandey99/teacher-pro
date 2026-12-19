@@ -1,4 +1,3 @@
-import { dateUtils } from "./date-utils"
 import { localDay } from "./session-days"
 
 type Plan = { start: string; kind: string; paise: number; classes: number }
@@ -14,6 +13,17 @@ type Charge = {
 }
 
 export const minor = (p: Pick<Entry, "amount" | "amountPaise">) => p.amountPaise ?? Math.round(p.amount * 100)
+
+export function periodPayments(payments: (Pick<Entry, "date" | "amount" | "amountPaise"> & { monthPaidFor: Date })[], month: number, year: number) {
+    const period = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7)
+    let assigned = 0
+    let received = 0
+    for (const p of payments) {
+        if (p.monthPaidFor.toISOString().startsWith(period)) assigned += minor(p)
+        if (localDay("Asia/Kolkata", p.date).startsWith(period)) received += minor(p)
+    }
+    return { assigned: assigned / 100, received: received / 100 }
+}
 
 export function ledger(student: Account, today = localDay()) {
     const legacy = { start: "", kind: "PACKAGE", classes: student.monthlyQuota, paise: Math.round(student.monthlyFee * 100) }
@@ -60,9 +70,7 @@ export function ledger(student: Account, today = localDay()) {
         due += left
     }
     const active = plans.findLast(p => p.start <= today) ?? legacy
-    const progress = active === legacy
-        ? dateUtils.getStudentProgress(marks.length, legacy.classes, Math.floor(paid / (legacy.paise || 100)))
-        : { displayCount: current === active && used
+    const progress = { displayCount: current === active && used
             ? active.kind === "PACKAGE" ? (used - 1) % active.classes + 1 : used
             : 0 }
     return { active, charges, progress, total: total / 100, paid: paid / 100, due: due / 100,
