@@ -92,8 +92,10 @@ export async function getDashboardStats() {
             where: {
                 student: { teacherId: session.user.id, isActive: true },
                 date: { gte: twoWeeksAgo, lt: tomorrow },
+                status: { in: ["PRESENT", "ABSENT"] },
             },
-            orderBy: { date: 'desc' },
+            // PRESENT precedes ABSENT on the same day (unknown session order).
+            orderBy: [{ date: 'desc' }, { status: 'asc' }],
             select: { studentId: true, status: true }
         })
 
