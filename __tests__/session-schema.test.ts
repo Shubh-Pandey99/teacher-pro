@@ -11,6 +11,7 @@ vi.mock("@/lib/action-utils", async () => ({
 
 vi.mock("@/lib/prisma", () => ({
     prisma: {
+        $transaction: (run: (tx: unknown) => unknown) => run(prisma),
         $queryRaw: vi.fn(), $executeRaw: vi.fn(async () => 1),
         student: { findMany: vi.fn(async () => []), findUnique: vi.fn() },
         payment: { aggregate: vi.fn(async () => ({ _sum: { amount: 0 } })) },

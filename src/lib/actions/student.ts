@@ -1,6 +1,7 @@
 
 "use server"
 
+import { capabilities } from "@/lib/session-schema"
 import { localDay } from "@/lib/session-days"
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
@@ -134,27 +135,39 @@ export async function updateStudent(id: string, formData: FormData): Promise<Act
 
         const { scheduleDays, joiningDate, ...data } = validatedFields.data
 
-        // Verify ownership
-        const existing = await prisma.student.findUnique({ where: { id } })
-        if (!existing || existing.teacherId !== session.user.id) {
-            return { success: false, error: "You don't have permission to update this student." }
-        }
+        const { billing } = await capabilities()
+        const conflict = await prisma.$transaction(async tx => {
+            // Verify ownership
+            const existing = await tx.student.findUnique({ where: { id } })
+            if (!existing || existing.teacherId !== session.user.id) {
+                return { success: false, error: "You don't have permission to update this student." }
+            }
 
-        if (data.monthlyFee !== existing.monthlyFee || data.monthlyQuota !== existing.monthlyQuota) {
-            return { success: false, error: "Add a dated plan from the student profile to change pricing." }
-        }
-        await prisma.student.update({
-            where: { id },
-            data: {
-                ...data,
-                schedules: {
-                    deleteMany: {},
-                    create: scheduleDays.map(day => ({ day }))
+            if (data.monthlyFee !== existing.monthlyFee || data.monthlyQuota !== existing.monthlyQuota) {
+                return { success: false, error: "Add a dated plan from the student profile to change pricing." }
+            }
+            if (joiningDate && joiningDate > existing.joiningDate.toISOString().slice(0, 10)) {
+                const earlier = await tx.attendance.findFirst({
+                    where: { studentId: id, date: { lt: new Date(joiningDate) } }, select: { id: true },
+                })
+                if (earlier || (billing && await tx.agreement.findFirst({
+                    where: { studentId: id, start: { lt: joiningDate } }, select: { id: true },
+                }))) return { success: false, error: "Joining date cannot follow an attendance mark or billing plan." }
+            }
+            await tx.student.update({
+                where: { id },
+                data: {
+                    ...data,
+                    schedules: {
+                        deleteMany: {},
+                        create: scheduleDays.map(day => ({ day }))
+                    },
+                    joiningDate: joiningDate ? new Date(joiningDate) : undefined,
                 },
-                joiningDate: joiningDate ? new Date(joiningDate) : undefined,
-            },
-        })
+            })
 
+        }, { isolationLevel: "Serializable" })
+        if (conflict) return conflict
         revalidatePath("/students")
         refreshClassViews()
         revalidatePath(`/students/${id}`)
