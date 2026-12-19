@@ -1,5 +1,17 @@
 # TeacherPro on Vercel and PostgreSQL
 
+## Deployment policy
+
+GitHub Actions requests deployments from Vercel by commit SHA. Automatic Git deployments are disabled in vercel.json. Keep the Git integration connected for repository access.
+
+- Require **TeacherPro CI** on main. Remove only the separate Vercel status requirement if present. The deployment job submits a request and links to the deployment. Verify readiness on Vercel.
+- Set the repository Actions secret `VERCEL_TOKEN` to a token scoped to the team owning TeacherPro. Rotate it before expiry. The workflow contains the non-secret project and team IDs.
+- Configure a separate preview database and preview authentication secret before enabling previews. Never copy production credentials into untrusted builds.
+- Opening a non-draft application PR in this repository or marking it ready requests a preview after verification. Drafts, fork PRs, Dependabot, migration changes and later pushes receive no automatic preview.
+- Use **Actions → CI → Run workflow** on the desired branch. Choose **preview** for a refresh, **verify** to run all checks, or **production** on main for a verified release or retry. The branch must still point to the verified revision.
+- Application changes on main deploy after verification. Documentation, test, workflow and migration-only changes skip deployment. For a combined application and migration release, apply reviewed backwards-compatible migrations before merging. CI migrates only its disposable database.
+- If deployment is rejected, the last successful release remains live. Check quota and credentials before a manual retry. Avoid enabling both Git deployments and workflow deployments together.
+
 Use Node 24 and run `npm ci` from the repository root. Set `DATABASE_URL` and a separate random `AUTH_SECRET` (generate with `openssl rand -base64 32`) in each environment. Give previews an isolated PostgreSQL database. Use a direct connection for migration commands.
 
 Vercel installs dependencies, generates Prisma Client through postinstall and runs `npm run build`. Apply reviewed migrations separately, once per target database, before releasing code that needs them.

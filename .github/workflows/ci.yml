@@ -3,15 +3,23 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main]
   merge_group:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Verify or deploy the selected branch (production requires main)
+        type: choice
+        options: [verify, preview, production]
+        default: verify
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -19,55 +27,101 @@ jobs:
     name: TeacherPro CI
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      target: ${{ steps.scope.outputs.target }}
     env:
       DATABASE_URL: postgresql://postgres:ci_only@localhost:5432/teacherpro_test
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: 2
-      - name: Detect README-only changes
+          fetch-depth: 0
+      - name: Check release policy
+        run: python3 -B .github/scripts/check_policy.py
+      - name: Select checks and deployment
         id: scope
         env:
           BEFORE: ${{ github.event.before }}
-        run: |
-          # Compare the PR merge tree to its base, or the entire push to its old tip.
-          case "$GITHUB_EVENT_NAME" in
-            pull_request) base=$(git rev-parse HEAD^1) ;;
-            push) base=$BEFORE ;;
-            *) exit 0 ;;
-          esac
-          if git diff --quiet "$base" HEAD -- . ':(exclude)README.md' &&
-             git diff --name-only "$base" HEAD | grep -Fxq README.md; then
-            test -f README.md && test -s README.md && test ! -L README.md || exit 1
-            git diff --check "$base" HEAD -- README.md
-            echo "docs=true" >> "$GITHUB_OUTPUT"
-          fi
+          ACTION: ${{ github.event.action }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          INTERNAL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+          MANUAL: ${{ inputs.target }}
+        run: python3 -B .github/scripts/scope.py >> "$GITHUB_OUTPUT"
       - name: Start disposable PostgreSQL 16
-        if: steps.scope.outputs.docs != 'true'
+        if: steps.scope.outputs.checks != 'docs'
         run: |
           sudo pg_ctlcluster 16 main start
           sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'ci_only'"
           sudo -u postgres createdb teacherpro_test
-      - uses: actions/setup-node@v4
-        if: steps.scope.outputs.docs != 'true'
+      - uses: actions/setup-node@v6
+        if: steps.scope.outputs.checks != 'docs'
         with:
           node-version: 24
           cache: npm
       - run: echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
-        if: steps.scope.outputs.docs != 'true'
+        if: steps.scope.outputs.checks != 'docs'
       - run: npm ci --prefer-offline --no-fund
-        if: steps.scope.outputs.docs != 'true'
+        if: steps.scope.outputs.checks != 'docs'
       - run: ./node_modules/.bin/prisma validate
-        if: steps.scope.outputs.docs != 'true'
+        if: steps.scope.outputs.checks != 'docs'
       - run: ./node_modules/.bin/prisma migrate deploy
-        if: steps.scope.outputs.docs != 'true'
+        if: steps.scope.outputs.checks != 'docs'
       - run: ./node_modules/.bin/prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
-        if: steps.scope.outputs.docs != 'true'
+        if: steps.scope.outputs.checks != 'docs'
       - run: npm run lint
-        if: steps.scope.outputs.docs != 'true'
+        if: steps.scope.outputs.checks != 'docs'
       - run: npm test
-        if: steps.scope.outputs.docs != 'true'
+        if: steps.scope.outputs.checks != 'docs'
       - run: npm run build
-        if: steps.scope.outputs.docs != 'true'
+        if: steps.scope.outputs.checks == 'full'
+
+  deploy:
+    name: Request Vercel deployment
+    needs: verify
+    if: needs.verify.outputs.target != 'none' && github.repository == 'Shubh-Pandey99/teacher-pro'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: deploy-${{ needs.verify.outputs.target }}-${{ github.head_ref || github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - name: Check verified revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ needs.verify.outputs.target }}
+          REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$TARGET" == production && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Production is limited to main"
+            exit 1
+          fi
+          [[ "$GITHUB_REF_TYPE" == branch ]]
+          encoded=$(jq -rn --arg branch "$BRANCH" '$branch|@uri')
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/branches/$encoded" --jq .commit.sha)
+          if [[ "$latest" != "$REVISION" ]]; then
+            echo "::error::Branch moved. Verify the latest revision before deploying."
+            exit 1
+          fi
+          jq -n --arg ref "$BRANCH" --arg sha "$REVISION" --arg target "$TARGET" \
+            --argjson repoId "$GITHUB_REPOSITORY_ID" '
+            {name:"teacherpro", project:"prj_GD8QFegPfDI7rbH8sXPCMjLhXsYC",
+             gitSource:{type:"github", repoId:$repoId, ref:$ref, sha:$sha}}
+            + (if $target == "production" then {target:"production"} else {} end)
+            ' > request.json
+      - name: Submit verified Git source
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${VERCEL_TOKEN:?Set VERCEL_TOKEN in TeacherPro Actions secrets}"
+          curl --silent --show-error --fail-with-body --max-time 60 \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H 'Content-Type: application/json' \
+            --data-binary @request.json -o result.json \
+            'https://api.vercel.com/v13/deployments?teamId=team_v6T19ZODyX5XFLZmh8t8wuwR' || {
+              jq -r '.error.message' result.json
+              exit 1
+            }
+          jq -er '"Deployment requested at https://" + (.url // error("Missing deployment URL"))' result.json >> "$GITHUB_STEP_SUMMARY"

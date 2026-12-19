@@ -58,7 +58,7 @@ Open [localhost:3000](http://localhost:3000) and sign up. Optional sample data r
 
 Branch from current `main` and open a focused pull request linked to its issue. Resolve review threads and fix failed checks before merging. Delete the merged source branch. Never delete or force-push `main`.
 
-The [CI workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. For README-only changes, it checks the file and whitespace. All other changes run the full suite. The full suite installs locked dependencies, validates Prisma, applies migrations to a disposable PostgreSQL database, checks schema drift, lints, tests and builds. The badge above tracks pushes to `main`. Check production deployment separately.
+The [CI workflow](.github/workflows/ci.yml) verifies pull requests and pushes to `main`. Documentation gets lightweight checks. Tests and CI changes run verification without a production build. Application changes run the full suite with disposable PostgreSQL. See [deployment policy](DEPLOYMENT.md) for previews, migrations and manual releases.
 
 Run these checks locally against a migrated development database.
 
