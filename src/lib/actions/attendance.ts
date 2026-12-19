@@ -98,48 +98,52 @@ export async function upsertAttendance(rawStudentId: string, rawDate: Date, rawS
         }
 
         const sessions = (await capabilities()).keys
-        const student = await prisma.student.findUnique({
-            where: { id: studentId },
-            select: { id: true, teacherId: true, monthlyQuota: true, joiningDate: true, isActive: true, monthlyFee: true, ...await billingRelations(),
-                attendance: { select: { date: true, status: true }, where: { status: "PRESENT", NOT: { date: normalizedDate, sessionKey: sessions ? "daily" : undefined } } } }
-        })
-
-        if (!student || student.teacherId !== session.user.id) {
-            return { success: false, error: "Unauthorized or Student not found" }
-        }
-
-        if (!student.isActive) {
-            return { success: false, error: "Cannot mark attendance for inactive student" }
-        }
-
-        if (student.joiningDate && normalizedDate < new Date(student.joiningDate.toISOString().slice(0, 10))) {
-            return { success: false, error: "Cannot mark attendance before student joining date" }
-        }
-
-        const isExtra = status === "PRESENT" && ledger({
-            ...student, attendance: [...student.attendance, { date: normalizedDate, status }],
-        }).due > 0
-
-        if (sessions) {
-            await prisma.attendance.upsert({
-                where: { studentId_date_sessionKey: { studentId, date: normalizedDate, sessionKey: "daily" } },
-                update: { status, isExtra },
-                create: { studentId, date: normalizedDate, status, isExtra },
+        const relations = await billingRelations()
+        const conflict = await prisma.$transaction(async tx => {
+            const student = await tx.student.findUnique({
+                where: { id: studentId },
+                select: { id: true, teacherId: true, monthlyQuota: true, joiningDate: true, isActive: true, monthlyFee: true, ...relations,
+                    attendance: { select: { date: true, status: true }, where: { status: "PRESENT", NOT: { date: normalizedDate, sessionKey: sessions ? "daily" : undefined } } } }
             })
-        } else {
-            // Prisma no longer models the original two-column conflict target.
-            // A concurrent migration drops this index, so a stale write fails safely.
-            const written = await prisma.$executeRaw`
-                INSERT INTO "Attendance" ("id", "studentId", "date", "status", "isExtra")
-                SELECT ${crypto.randomUUID()}, "id", ${normalizedDate}, ${status}::"AttendanceStatus", ${isExtra}
-                FROM "Student"
-                WHERE "id" = ${studentId} AND "teacherId" = ${session.user.id} AND "isActive"
-                ON CONFLICT ("studentId", "date") DO UPDATE
-                SET "status" = EXCLUDED."status", "isExtra" = EXCLUDED."isExtra"
-            `
-            if (written !== 1) return { success: false, error: "Student unavailable" }
-        }
 
+            if (!student || student.teacherId !== session.user.id) {
+                return { success: false, error: "Unauthorized or Student not found" }
+            }
+
+            if (!student.isActive) {
+                return { success: false, error: "Cannot mark attendance for inactive student" }
+            }
+
+            if (student.joiningDate && normalizedDate < new Date(student.joiningDate.toISOString().slice(0, 10))) {
+                return { success: false, error: "Cannot mark attendance before student joining date" }
+            }
+
+            const isExtra = status === "PRESENT" && ledger({
+                ...student, attendance: [...student.attendance, { date: normalizedDate, status }],
+            }).due > 0
+
+            if (sessions) {
+                await tx.attendance.upsert({
+                    where: { studentId_date_sessionKey: { studentId, date: normalizedDate, sessionKey: "daily" } },
+                    update: { status, isExtra },
+                    create: { studentId, date: normalizedDate, status, isExtra },
+                })
+            } else {
+                // Prisma no longer models the original two-column conflict target.
+                // A concurrent migration drops this index, so a stale write fails safely.
+                const written = await tx.$executeRaw`
+                    INSERT INTO "Attendance" ("id", "studentId", "date", "status", "isExtra")
+                    SELECT ${crypto.randomUUID()}, "id", ${normalizedDate}, ${status}::"AttendanceStatus", ${isExtra}
+                    FROM "Student"
+                    WHERE "id" = ${studentId} AND "teacherId" = ${session.user.id} AND "isActive"
+                    ON CONFLICT ("studentId", "date") DO UPDATE
+                    SET "status" = EXCLUDED."status", "isExtra" = EXCLUDED."isExtra"
+                `
+                if (written !== 1) return { success: false, error: "Student unavailable" }
+            }
+
+        }, { isolationLevel: "Serializable" })
+        if (conflict) return conflict
         refreshClassViews()
         return { success: true }
     } catch (error) {
