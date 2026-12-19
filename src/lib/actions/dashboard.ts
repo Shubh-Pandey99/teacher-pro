@@ -1,6 +1,7 @@
 
 "use server"
 
+import { consecutiveAbsences } from "@/lib/absence"
 import { ledger } from "@/lib/billing"
 import { capabilities, billingRelations } from "@/lib/session-schema"
 import { prisma } from "@/lib/prisma"
@@ -94,26 +95,19 @@ export async function getDashboardStats() {
                 date: { gte: twoWeeksAgo, lt: tomorrow },
                 status: { in: ["PRESENT", "ABSENT"] },
             },
-            // PRESENT precedes ABSENT on the same day (unknown session order).
-            orderBy: [{ date: 'desc' }, { status: 'asc' }],
-            select: { studentId: true, status: true }
+            select: { studentId: true, status: true, date: true }
         })
 
-        const alertsGrouped = new Map<string, string[]>()
-        recordsForAlerts.forEach(r => {
-            const statuses = alertsGrouped.get(r.studentId) || []
-            statuses.push(r.status)
-            alertsGrouped.set(r.studentId, statuses)
-        })
+        const alertsGrouped = new Map<string, typeof recordsForAlerts>()
+        for (const mark of recordsForAlerts) {
+            const marks = alertsGrouped.get(mark.studentId) ?? []
+            marks.push(mark)
+            alertsGrouped.set(mark.studentId, marks)
+        }
 
         const absentAlerts = []
-
-        for (const [studentId, statuses] of alertsGrouped.entries()) {
-            let consecutiveAbsents = 0
-            for (const status of statuses) {
-                if (status === "ABSENT") consecutiveAbsents++
-                else break
-            }
+        for (const [studentId, marks] of alertsGrouped) {
+            const consecutiveAbsents = consecutiveAbsences(marks)
             if (consecutiveAbsents >= 3) {
                 const s = allStudentsWithData.find(s => s.id === studentId)
                 if (s) absentAlerts.push({ name: s.name, count: consecutiveAbsents })
