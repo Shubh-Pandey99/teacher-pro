@@ -56,8 +56,8 @@ export function PaymentHistory({ payments }: { payments: Payment[] }) {
 
                         <div className="flex-1 min-w-0">
                             <p className="font-semibold text-sm">{payment.student.name}</p>
-                            <p className="text-xs text-muted-foreground">{new Date(payment.monthPaidFor).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" })}</p>
-                            <p className="text-xs text-muted-foreground">{new Date(payment.date).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" })} IST</p>
+                            <p className="text-xs text-muted-foreground">Assigned to {new Date(payment.monthPaidFor).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" })}</p>
+                            <p className="text-xs text-muted-foreground">{new Date(payment.date).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" })} IST</p>
                             {payment.notes && (
                                 <p className="text-xs text-muted-foreground italic mt-0.5 truncate">&ldquo;{payment.notes}&rdquo;</p>
                             )}

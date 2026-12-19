@@ -66,7 +66,7 @@ export default async function DashboardPage() {
                                 </div>
                                 <progress aria-label={`${name} lessons`} max={monthlyQuota} value={Math.min(monthlyQuota, completed)} className="my-2 block h-1 w-full" />
                                 <p className="text-xs text-muted-foreground">
-                                    {left > 0 ? `${left} remaining` : left === 0 ? "Cycle complete" : `${-left} over quota`}
+                                    {left > 0 ? `${left} remaining` : "Cycle complete"}
                                 </p>
                             </Link>
                         )

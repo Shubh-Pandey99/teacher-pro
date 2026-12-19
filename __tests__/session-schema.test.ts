@@ -39,7 +39,7 @@ it("keeps legacy reads and writes off the new column", async () => {
     expect(await upsertAttendance("s", date, "PRESENT")).toEqual({ success: true })
     expect(prisma.attendance.upsert).not.toHaveBeenCalled()
     expect(prisma.$executeRaw).toHaveBeenCalledWith(expect.anything(), expect.any(String),
-        date, "PRESENT", true, "s", "owner")
+        date, "PRESENT", false, "s", "owner")
 })
 
 it("keeps group marks untouched after the migration", async () => {
@@ -47,6 +47,7 @@ it("keeps group marks untouched after the migration", async () => {
     expect(await upsertAttendance("s", date, "ABSENT")).toEqual({ success: true })
     expect(prisma.attendance.upsert).toHaveBeenCalledWith(expect.objectContaining({
         where: { studentId_date_sessionKey: { studentId: "s", date, sessionKey: "daily" } },
+        update: { status: "ABSENT", isExtra: false },
     }))
     expect(prisma.$executeRaw).not.toHaveBeenCalled()
 })

@@ -1,7 +1,7 @@
 
 "use server"
 
-import { ledger, minor } from "@/lib/billing"
+import { ledger, periodPayments } from "@/lib/billing"
 import { billingRelations } from "@/lib/session-schema"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/auth"
@@ -10,7 +10,7 @@ import { auth } from "@/auth"
 export async function getMonthlyReport(month: number, year: number) {
     try {
         const session = await auth()
-        if (!session?.user?.id) return { reportData: [], summary: { totalCollected: 0, totalPending: 0 } }
+        if (!session?.user?.id) return { reportData: [], summary: { totalAssigned: 0, totalReceived: 0, totalPending: 0 } }
 
         const startOfMonth = new Date(Date.UTC(year, month, 1))
         const nextMonth = new Date(Date.UTC(year, month + 1, 1))
@@ -24,7 +24,8 @@ export async function getMonthlyReport(month: number, year: number) {
             orderBy: { name: "asc" },
         })
 
-        let totalCollected = 0
+        let totalAssigned = 0
+        let totalReceived = 0
         let totalPending = 0
 
         const studentReports = allStudentsWithData.map((student) => {
@@ -35,15 +36,11 @@ export async function getMonthlyReport(month: number, year: number) {
             const presentCount = monthAttendance.filter(a => a.status === "PRESENT").length
             const absentCount = monthAttendance.filter(a => a.status === "ABSENT").length
 
-            const monthPayments = student.payments.filter(p => {
-                const d = new Date(p.monthPaidFor)
-                // Use UTC to match the YYYY-MM-DD format sent by the dialog
-                return d.getUTCFullYear() === year && d.getUTCMonth() === month
-            })
-            const paidThisMonth = monthPayments.reduce((sum, p) => sum + minor(p), 0) / 100
+            const { assigned, received } = periodPayments(student.payments, month, year)
 
             const { progress, due: pending, active, status } = ledger(student)
-            totalCollected += Number(paidThisMonth)
+            totalAssigned += assigned
+            totalReceived += received
             totalPending += Number(pending)
 
             return {
@@ -54,7 +51,7 @@ export async function getMonthlyReport(month: number, year: number) {
                 plan: active.kind, quota: active.kind === "PACKAGE" ? active.classes : 0,
                 batchProgress: Number(progress.displayCount),
                 fee: active.paise / 100,
-                paid: Number(paidThisMonth),
+                assigned, received,
                 pending: Number(pending),
                 status
             }
@@ -63,7 +60,8 @@ export async function getMonthlyReport(month: number, year: number) {
         return {
             reportData: studentReports,
             summary: {
-                totalCollected: Number(totalCollected.toFixed(2)),
+                totalAssigned: Number(totalAssigned.toFixed(2)),
+                totalReceived: Number(totalReceived.toFixed(2)),
                 totalPending: Number(totalPending.toFixed(2))
             }
         }

@@ -15,24 +15,6 @@ export const dateUtils = {
         d.setHours(23, 59, 59, 999)
         return d
     },
-    getStudentProgress(presentsCount: number, quota: number, paidCycles: number = 0) {
-        const q = quota || 12
-        const totalPaidClasses = paidCycles * q
-
-        // Classes beyond what has been paid for
-        const remainingClasses = presentsCount - totalPaidClasses
-
-        // Keep over-quota counts visible until a payment covers the cycle.
-        const isPaid = remainingClasses < q
-
-        return {
-            remainingClasses,
-            quota: q,
-            isPaid,
-            displayCount: isPaid ? (remainingClasses % q + q) % q : remainingClasses,
-            progressValue: isPaid ? remainingClasses % q : remainingClasses,
-        }
-    }
 }
 
 export function reportPeriod(month?: string, year?: string, now = new Date()) {
