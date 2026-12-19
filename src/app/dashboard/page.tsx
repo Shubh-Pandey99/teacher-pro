@@ -86,7 +86,8 @@ export default async function DashboardPage() {
                     </section>
                     {stats.absentAlerts.length > 0 && (
                         <section className="glass rounded-xl p-5">
-                            <h2 className="font-semibold">Consecutive absences</h2>
+                            <h2 className="font-semibold">Consecutive absences (3+ classes)</h2>
+                            <p className="text-sm text-muted-foreground">Today and the previous 14 days. The assistant checks the last two marked classes across all dates.</p>
                             {stats.absentAlerts.map((alert, index) => (
                                 <p key={index} className="mt-3 text-sm">{alert.name} · {alert.count} classes</p>
                             ))}
