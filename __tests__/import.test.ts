@@ -1,5 +1,6 @@
 import { it, expect } from "vitest"
 import { review } from "@/lib/import"
+import { whatsappUrl } from "@/lib/utils"
 
 it("flags duplicates in a file and across existing records, plus invalid amounts and days", () => {
     const row = { name: "A Tutor", phone: "9876543210", days: "MON WED", quota: "8", fee: "25.50" }
@@ -8,16 +9,25 @@ it("flags duplicates in a file and across existing records, plus invalid amounts
     expect(review([row], [{ name: "a tutor ", phone: "+91 9876543210" }])[0]).toContain("Duplicate")
 })
 
-it("keeps international prefixes and matches formatted Indian numbers", () => {
-    const row = { name: "Sample", phone: "9876543210", days: "MON", quota: "8", fee: "50" }
-    const rows = [row, { ...row, phone: "+19876543210" }, { ...row, phone: "+91 98765 43210" }]
-    expect(review(rows, [])).toEqual(["", "", "Duplicate name and phone"])
-    expect(review([row], [{ name: row.name, phone: "+19876543210" }])).toEqual([""])
+const learner = { name: "Sam", phone: "9876543210", days: "MON", quota: "8", fee: "25" }
+
+it("distinguishes country codes while matching Indian local and international formats", () => {
+    const uk = { ...learner, phone: "+449876543210" }
+    expect(review([learner, uk, { ...uk, phone: "449876543210" }], []))
+        .toEqual(["", "", "Duplicate name and phone"])
+    expect(review([uk], [{ name: "Sam", phone: "+91 98765 43210" }])).toEqual([""])
 })
 
-it("accepts the student form fee range with at most two decimal places", () => {
-    for (const fee of ["0", "10000000.25", "20000000", "20000000.01", "1.001", ""]) {
-        const row = { name: "Sample", phone: "", days: "MON", quota: "8", fee }
-        expect(review([row], [])).toEqual([["20000000.01", "1.001", ""].includes(fee) ? "Check fee" : ""])
+it("imports fees through the student limit with at most two decimal places", () => {
+    const check = (fee: string) => review([{ ...learner, fee }], [])[0]
+    expect(["0", "10000000.01", "20000000"].map(check)).toEqual(["", "", ""])
+    expect(["20000000.01", "1.001", "1e7"].map(check)).toEqual(["Check fee", "Check fee", "Check fee"])
+})
+
+it("never creates a recipient by stripping arbitrary characters", () => {
+    expect(whatsappUrl("98765-43210")).toBe("https://wa.me/919876543210")
+    expect(whatsappUrl("+44 98765 43210")).toBe("https://wa.me/449876543210")
+    for (const value of ["", "123", "9876543210 ext 2", "+0 9876543210", "91+9876543210", "1234567890123456"]) {
+        expect(whatsappUrl(value)).toBeNull()
     }
 })

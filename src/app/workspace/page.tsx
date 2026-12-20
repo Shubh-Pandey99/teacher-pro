@@ -15,6 +15,7 @@ export default async function WorkspacePage() {
                 <Link href="/workspace/trials">Profile and trials</Link>
                 <Link href="/workspace/access">Staff and family access</Link>
             </nav>}
+            <Link href="/workspace/pilot" className="inline-block text-sm underline">Optional educator pilot</Link>
             {workspace === undefined
                 ? <p>Workspace setup is waiting for a database update. You can still manage students from your dashboard.</p>
                 : <WorkspaceForm workspace={workspace} />}

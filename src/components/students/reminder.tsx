@@ -23,7 +23,6 @@ export function Reminder({ name, phone, due }: { name: string; phone: string | n
         <p className="my-3 whitespace-pre-wrap break-all rounded-md border p-3">{message}</p>
         <div className="flex flex-wrap gap-4">
             {link && <a className="underline" href={link}>Open UPI app</a>}
-            {phone && !recipient && <p>Check the student’s phone number before sending a reminder.</p>}
             {recipient && (!address || valid) && <a target="_blank" rel="noreferrer" className="underline"
                 href={recipient + "?text=" + encodeURIComponent(message)}>Review on WhatsApp · {phone}</a>}
         </div>

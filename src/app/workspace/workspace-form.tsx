@@ -1,6 +1,6 @@
 "use client"
 
-import { maxCycleFee } from "@/lib/cycle-fee"
+import { MAX_CYCLE_FEE } from "@/lib/cycle-fee"
 import { useActionState } from "react"
 import type { Workspace } from "@prisma/client"
 import { saveWorkspace } from "@/lib/actions/workspace"
@@ -26,7 +26,7 @@ export function WorkspaceForm({ workspace }: { workspace: Settings | null }) {
                 </p>
                 <div className="space-y-2">
                     <Label htmlFor="defaultFee">Fee per cycle (₹)</Label>
-                    <Input type="number" id="defaultFee" name="defaultFee" min={0} max={maxCycleFee}
+                    <Input type="number" id="defaultFee" name="defaultFee" min={0} max={MAX_CYCLE_FEE}
                         required defaultValue={workspace?.defaultFee ?? 0} />
                 </div>
                 <div className="space-y-2">

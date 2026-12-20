@@ -2,13 +2,14 @@
 
 import { redirect } from "next/navigation"
 import { z } from "zod"
+import { positiveAmount } from "@/lib/cycle-fee"
 import { getAuthorizedSession, refreshClassViews } from "@/lib/action-utils"
 import { monthlyConfirmation } from "@/lib/monthly-confirm"
 import { minor } from "@/lib/billing"
 import { prisma } from "@/lib/prisma"
 import { day, localDay } from "@/lib/session-days"
 
-const money = z.coerce.number().min(0.01).max(20000000).multipleOf(0.01).transform(n => Math.round(n * 100))
+const money = positiveAmount.transform(n => Math.round(n * 100))
 const plan = z.object({
     kind: z.enum(["MONTHLY", "PACKAGE", "SESSION"]),
     start: day, amount: money, classes: z.coerce.number().int().min(1).max(365),
