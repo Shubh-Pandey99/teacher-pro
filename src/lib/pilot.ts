@@ -28,10 +28,17 @@ export const response = z.object({
     gap: z.enum(["Not tried", "None", "Installation", "Offline start", "Sync", "Notifications", "Other"]),
     need: z.enum([...needs, "None"]),
     minutes: count,
+    featureIntent: intent.optional(),
     weeks: z.array(count.nullable()).length(4).nullable(),
 }).strict().refine(row => row.price === assignedOffer(row.code))
 
 export type ResponseRow = z.infer<typeof response>
+
+// Planning ranges from #27, in single-engineer weeks.
+const effort: Record<typeof needs[number], [number, number]> = {
+    "Native app": [8, 12], "Multiple branches": [6, 10], Branding: [1, 2],
+    API: [3, 6], Localization: [4, 8],
+}
 
 export function summarize(input: unknown[]) {
     const rows = input.map(row => response.parse(row))
@@ -41,6 +48,9 @@ export function summarize(input: unknown[]) {
     const ratio = (n: number, d: number) => d ? n + "/" + d : "Pending"
     const metrics: Record<string, string> = {
         Interviews: String(rows.length),
+        "Classroom pilot starters": String(starters.length),
+        "Starters willing to pay": ratio(starters.filter(r => r.commit === "Yes").length, starters.length),
+        "Starters willing to import": ratio(starters.filter(r => r.migrate === "Yes").length, starters.length),
         "Would import": ratio(rows.filter(r => r.migrate === "Yes").length, rows.length),
         "Would switch": ratio(rows.filter(r => r.switchTool === "Yes").length, rows.length),
         "Paid intent": ratio(rows.filter(r => r.commit === "Yes").length, rows.length),
@@ -70,8 +80,15 @@ export function summarize(input: unknown[]) {
     }
     const demand = needs.map(need => {
         const affected = active.filter(r => r.need === need)
-        return { need, educators: affected.length, minutes: affected.reduce((s, r) => s + r.minutes, 0),
-            willing: affected.filter(r => r.commit === "Yes").length }
-    }).sort((a,b) => b.educators - a.educators || b.minutes - a.minutes)
+        const minutes = affected.reduce((sum, r) => sum + r.minutes, 0)
+        const [low, high] = effort[need]
+        const answered = affected.filter(r => r.featureIntent !== undefined)
+        return {
+            need, educators: affected.length, minutes, low, high,
+            conditional: ratio(answered.filter(r => r.featureIntent === "Yes").length, answered.length),
+            // Two independent reports justify investigation only. Time lost is an upper bound.
+            potential: affected.length < 2 ? null : [minutes / high, minutes / low],
+        }
+    }).filter(d => d.educators > 0).sort((a,b) => b.educators - a.educators || b.minutes - a.minutes)
     return { metrics, demand, active: active.length }
 }

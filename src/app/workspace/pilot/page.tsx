@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useState, useSyncExternalStore } from "react"
-import { needs, assignedOffer, response, summarize, tasks } from "@/lib/pilot"
+import { type ResponseRow, needs, assignedOffer, response, summarize, tasks } from "@/lib/pilot"
 
 const input = "mt-1 block w-full rounded-lg border bg-card p-2 text-foreground"
 const intent = ["Yes", "No", "Unsure"]
@@ -16,6 +16,61 @@ function Choice({ name, label, options }: { name: string; label: string; options
     </label>
 }
 
+function download(row: ResponseRow) {
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(row)], {type: "application/json"}))
+    link.download = row.code + ".json"
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+function FollowUp() {
+    const [previous, setPrevious] = useState<ResponseRow>()
+    const [reading, setReading] = useState(false)
+    const [invalid, setInvalid] = useState(false)
+    return <details className="glass space-y-4 rounded-xl p-5">
+        <summary className="cursor-pointer font-semibold">Follow up with a returning educator</summary>
+        <p>Open one private response on this device. Confirm the code and update only completed weeks. Keep the newest file per code for cohort review.</p>
+        <label className="block">Previous response<input type="file" accept=".json" disabled={reading} className={input} onChange={async event => {
+            const file = event.target.files?.[0]
+            event.target.value = ""
+            setPrevious(undefined)
+            setInvalid(false)
+            if (!file) return
+            setReading(true)
+            try {
+                if (file.size > 8192) throw new Error()
+                setPrevious(response.parse(JSON.parse(await file.text())))
+            } catch {
+                setInvalid(true)
+            } finally {
+                setReading(false)
+            }
+        }} /></label>
+        {invalid && <p role="alert">Choose one valid response from the educator pilot.</p>}
+        {previous && <form key={previous.code} className="space-y-4" autoComplete="off" onSubmit={event => {
+            event.preventDefault()
+            const data = new FormData(event.currentTarget)
+            const weeks = Array.from({length: 4}, (_, i) => {
+                const value = data.get("week" + i)
+                return value ? Number(value) : null
+            })
+            download(response.parse({ ...previous, weeks }))
+        }}>
+            <p>{previous.code} · ₹{previous.price} per month · {previous.segment}</p>
+            <p>Count verified saved classes only. Leave unknown weeks blank and enter zero for confirmed inactivity. Exclude sample classes.</p>
+            <div className="grid grid-cols-2 gap-3">
+                {[0,1,2,3].map(i => <label key={i}>Week {i+1}
+                    <input type="number" min="0" max="999" name={"week"+i} className={input} defaultValue={previous.weeks?.[i] ?? ""} />
+                </label>)}
+            </div>
+            <label className="block"><input type="checkbox" required /> This educator started the classroom pilot and consented to follow-up.</label>
+            <button className="studio-action">Download updated response</button>
+            <button type="button" className="ml-3 underline" onClick={() => setPrevious(undefined)}>Clear</button>
+        </form>}
+    </details>
+}
+
 const subscribe = () => () => {}
 
 export default function Pilot() {
@@ -23,6 +78,7 @@ export default function Pilot() {
     const [summary, setSummary] = useState<ReturnType<typeof summarize>>()
     const [error, setError] = useState("")
     const [busy, setBusy] = useState(false)
+    const [need, setNeed] = useState("")
     const [code, setCode] = useState("")
     const price = assignedOffer(code)
     const [started, setStarted] = useState(false)
@@ -46,6 +102,7 @@ export default function Pilot() {
         <Link className="underline" href="/workspace">Back to workspace</Link>
         <h1 className="text-2xl font-semibold">Educator pilot</h1>
         <p>For a facilitated session with a consenting educator. Use a separate empty test account and fictional learners. The class and payment actions save real records in that account. Never use a live roster.</p>
+        {ready && <FollowUp />}
         <section className="glass space-y-3 rounded-xl p-5">
             <h2 className="font-semibold">Try a class from start to finish</h2>
             <p>Keep this tab open. Download the sample CSV, import it twice and check the roster. Group the learners by schedule. Schedule the first group for today and the second for tomorrow. Save Sample One as present and Sample Three as absent, then move the other unsaved class.</p>
@@ -63,11 +120,7 @@ export default function Pilot() {
             for (let i = 0; i < 4; i++) data.delete("week" + i)
             const row = response.parse({ ...Object.fromEntries(data), minutes: Number(data.get("minutes")),
                 weeks: started ? weeks.map(v => v ? Number(v) : null) : null })
-            const link = document.createElement("a")
-            link.href = URL.createObjectURL(new Blob([JSON.stringify(row)], {type: "application/json"}))
-            link.download = row.code + ".json"
-            link.click()
-            setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+            download(row)
         }}>
             <label className="block"><input type="checkbox" required /> I agree to share these answers for product research.</label>
             <label className="block">Participant code (P000–P999)<input required className={input} name="code" value={code} onChange={e => setCode(e.target.value)} pattern="P[0-9]{3}" maxLength={4} /></label>
@@ -84,7 +137,14 @@ export default function Pilot() {
             </fieldset>}
             <Choice name="platform" label="Primary device" options={response.shape.platform.options} />
             <Choice name="gap" label="Main installed-app problem observed" options={response.shape.gap.options} />
-            <Choice name="need" label="Which single change would remove the biggest obstacle?" options={[...needs, "None"]} />
+            <label className="block text-sm">Which single change would remove the biggest obstacle?
+                <select className={input} required name="need" value={need} onChange={e => setNeed(e.target.value)}>
+                    <option value="" disabled>Choose</option>
+                    {[...needs, "None"].map(option => <option key={option}>{option}</option>)}
+                </select>
+            </label>
+            {price && need && need !== "None" && <Choice key={code + need} name="featureIntent"
+                label={`If TeacherPro added this change (${need}), would you commit to a pilot at ₹${price} per month?`} options={intent} />}
             <label className="block">Minutes lost per week to that obstacle (0–999)<input type="number" required name="minutes" min="0" max="999" className={input} /></label>
             <label className="block"><input type="checkbox" checked={started} onChange={e => setStarted(e.target.checked)} /> Started a four-week classroom pilot</label>
             {started && <fieldset className="grid grid-cols-2 gap-3"><legend>Verified saved classes per completed week. Leave unobserved weeks blank. Enter 0 for a confirmed inactive week. Exclude practice records.</legend>
@@ -102,8 +162,16 @@ export default function Pilot() {
             {error && <p role="alert">{error}</p>}
             {summary && <div aria-live="polite">
                 {Object.entries(summary.metrics).map(([name,value]) => <p className="flex justify-between gap-3 border-b py-2" key={name}>{name}<strong>{value}</strong></p>)}
-                <h2 className="mt-4 font-semibold">Top request among {summary.active} educators with saved classes</h2>
-                {summary.demand.map(d => <p key={d.need}>{d.need} · {d.educators} educators · {d.minutes} min/week · {d.willing} willing to pay for the pilot</p>)}
+                <p className="mt-4">Study targets are 15–20 interviews and 10 starters. Within the ten, look for five willing to pay and three willing to import. Intent does not establish revenue.</p>
+                <h2 className="mt-4 font-semibold">Requests among {summary.active} educators with saved classes</h2>
+                <p>Ordered by reach. Time lost is self-reported. The ranges assume all lost time can be recovered and exclude ongoing costs.</p>
+                {!summary.demand.length && <p>No expansion requests from active educators yet.</p>}
+                {summary.demand.map(d => <section key={d.need} className="mt-3 border-t pt-3">
+                    <h3 className="font-semibold">{d.need} · {d.educators}/{summary.active}</h3>
+                    <p>Willing to pay with this change, among respondents · {d.conditional}</p>
+                    <p>{d.minutes} min lost per week · {d.low}–{d.high} estimated engineering weeks</p>
+                    <p>{d.potential ? `Investigate · ${d.potential.map(n => n.toFixed(1)).join("–")} weekly minutes per engineering week` : "Await a second independent report before prioritizing."}</p>
+                </section>)}
             </div>}
         </details>
     </div>
