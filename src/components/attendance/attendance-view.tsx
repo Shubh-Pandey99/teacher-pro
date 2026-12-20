@@ -42,16 +42,20 @@ export function AttendanceView({ students, attendance, date: dateKey, monthlyCou
     const saving = useRef<HTMLDialogElement>(null)
     const [isPending, startTransition] = useTransition()
 
-    const isScheduled = (student: Student, date: Date) => {
-        const dayName = format(date, "EEE").toUpperCase()
-        return student.schedules?.some(s => s.day === dayName) ?? false
+    const weekday = format(date, "EEE").toUpperCase()
+    const statuses = new Map(attendance.map(mark => [mark.studentId, mark.status]))
+    const scheduledStudents: Student[] = []
+    const otherStudents: Student[] = []
+    let presentCount = 0
+    for (const student of students) {
+        if (student.schedules.some(schedule => schedule.day === weekday)) {
+            scheduledStudents.push(student)
+            if (statuses.get(student.id) === "PRESENT") presentCount++
+        } else {
+            otherStudents.push(student)
+        }
     }
-
-    const scheduledStudents = students.filter(s => isScheduled(s, date))
-    const otherStudents = students.filter(s => !isScheduled(s, date))
-    const getStatus = (studentId: string) => attendance.find(a => a.studentId === studentId)?.status
-    const isFuture = format(date, "yyyy-MM-dd") > localDay()
-    const presentCount = scheduledStudents.filter(s => getStatus(s.id) === "PRESENT").length
+    const isFuture = dateKey > localDay()
 
     const handleMark = (studentId: string, status: AttendanceStatus) => {
         if (isFuture) { toast.error("Cannot mark attendance for future dates"); return }
@@ -134,7 +138,7 @@ export function AttendanceView({ students, attendance, date: dateKey, monthlyCou
                             <div key={student.id}>
                                 <StudentAttendanceCard
                                     student={student}
-                                    status={getStatus(student.id)}
+                                    status={statuses.get(student.id)}
                                     onMark={handleMark}
                                     isScheduled={true}
                                     monthlyCounts={monthlyCounts}
@@ -157,7 +161,7 @@ export function AttendanceView({ students, attendance, date: dateKey, monthlyCou
                             <div key={student.id}>
                                 <StudentAttendanceCard
                                     student={student}
-                                    status={getStatus(student.id)}
+                                    status={statuses.get(student.id)}
                                     onMark={handleMark}
                                     isScheduled={false}
                                     monthlyCounts={monthlyCounts}
