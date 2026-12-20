@@ -38,7 +38,19 @@ If a save fails during a connection loss, keep the browser data on the same devi
 
 A cycle begins with its first attended lesson. With a quota of 12 and a fee of ₹1,200, lessons 1–12 cost ₹1,200 in total. Lesson 13 starts the next cycle. A student with 13 attended lessons and ₹1,500 paid owes ₹900.
 
-The month selector filters attendance and the amounts assigned to that month. Current dues and cycle progress include all recorded history. Attendance percentage uses present and absent marks only. The original package covers attendance before the first dated agreement. Previous rates that were never stored cannot be recovered. Each new agreement starts a fresh cycle. Monthly plans charge once in each month with attendance. Session plans charge per present mark. Net payments cover the oldest charges first.
+The selected month filters attendance and fee assignments. Attendance percentage counts only present and absent marks.
+
+| Fees metric | Example |
+| --- | --- |
+| **Net received** | A ₹1,000 payment in April and a ₹200 refund in May add ₹1,000 to April and subtract ₹200 from May. Each transaction uses its own date in IST. |
+| **Net assigned** | If that payment was assigned to March, March shows ₹1,000. The refund is assigned to May and reduces May by ₹200. |
+| **Current dues** | With ₹1,200 charged and ₹800 paid after refunds, the learner owes ₹400 whichever month you select. Net payments cover the oldest charges first. |
+
+Each new agreement starts a fresh cycle. The original package covers attendance before the first dated agreement. Previous rates that were never stored cannot be recovered. Session plans charge per present mark.
+
+A monthly plan charges its full rate once in a month with attendance under that plan. If the rate changes from ₹1,000 to ₹1,200 mid-month, review the warning and select **I confirm full charges** before saving. Attendance under both plans costs ₹2,200. Attendance only under the second costs ₹1,200. Neither rate is prorated.
+
+Archiving removes the learner from the active roster and preserves attendance and payment history. You can collect up to the outstanding balance while archived. Restore the learner to resume attendance on the same record.
 
 ## Local development
 
@@ -58,7 +70,9 @@ Open [localhost:3000](http://localhost:3000) and sign up. Optional sample data r
 
 Branch from current `main` and open a focused pull request linked to its issue. Resolve review threads and fix failed checks before merging. Delete the merged source branch. Never delete or force-push `main`.
 
-The [CI workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. For README-only changes, it checks the file and whitespace. All other changes run the full suite. The full suite installs locked dependencies, validates Prisma, applies migrations to a disposable PostgreSQL database, checks schema drift, lints, tests and builds. The badge above tracks pushes to `main`. Check production deployment separately.
+The [CI workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. For README-only changes, it checks the file and whitespace. All other changes run the full suite. The full suite audits the lockfile, installs locked dependencies, validates Prisma, applies migrations to a disposable PostgreSQL database, checks schema drift, lints, tests and builds. Workflow changes also run actionlint and offline preview tests.
+
+Both **TeacherPro CI** and **Preview Validation** must pass. A waiting preview approval is optional. See [preview recovery](DEPLOYMENT.md#conditional-merge-check) if an approved attempt fails. Merging to `main` triggers automatic production deployment. The badge tracks CI on `main`. Verify the deployed commit and app health separately in [deployment checks](DEPLOYMENT.md#production-checks).
 
 Run unit tests without database writes. The five database tests are intentionally skipped in this mode.
 
