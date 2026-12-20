@@ -4,7 +4,7 @@ import React, { useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { localDay } from "@/lib/session-days"
-import { cycleFee } from "@/lib/cycle-fee"
+import { cycleFee, maxCycleFee } from "@/lib/cycle-fee"
 import { useForm, DefaultValues, Resolver, SubmitHandler } from "react-hook-form"
 import { z } from "zod"
 import { Button } from "@/components/ui/button"
@@ -182,7 +182,7 @@ export function StudentForm({ student, defaults, isEditing = false }: StudentFor
                         <FormItem>
                             <FormLabel>Fee per cycle (₹)</FormLabel>
                             <FormControl>
-                                <Input type="number" required min="0" max="20000000" readOnly={isEditing} step="0.01" {...field} />
+                                <Input type="number" required min="0" max={maxCycleFee} readOnly={isEditing} step="0.01" {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -195,7 +195,7 @@ export function StudentForm({ student, defaults, isEditing = false }: StudentFor
                         <FormItem>
                             <FormLabel>Classes per cycle</FormLabel>
                             <FormControl>
-                                <Input type="number" readOnly={isEditing} step="0.01" {...field} />
+                                <Input type="number" required min="1" max="31" readOnly={isEditing} step="1" {...field} />
                             </FormControl>
                             <FormDescription>
                                 {isEditing ? "Change pricing from the student profile." : "A new fee is due when the next cycle starts."}

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 export function Reminder({ name, phone, due }: { name: string; phone: string | null; due: number }) {
     const [address, setAddress] = useState("")
     const [payee, setPayee] = useState("")
+    const recipient = phone && whatsappUrl(phone)
     const valid = /^[a-zA-Z0-9._-]{2,100}@[a-zA-Z0-9.-]{2,64}$/.test(address) && payee.trim()
     const params = new URLSearchParams({ pa: address, pn: payee.trim(), am: due.toFixed(2), cu: "INR" })
     const link = valid ? "upi://pay?" + params.toString().replaceAll("+", "%20") : ""
@@ -22,8 +23,9 @@ export function Reminder({ name, phone, due }: { name: string; phone: string | n
         <p className="my-3 whitespace-pre-wrap break-all rounded-md border p-3">{message}</p>
         <div className="flex flex-wrap gap-4">
             {link && <a className="underline" href={link}>Open UPI app</a>}
-            {phone && (!address || valid) && <a target="_blank" rel="noreferrer" className="underline"
-                href={whatsappUrl(phone) + "?text=" + encodeURIComponent(message)}>Review on WhatsApp · {phone}</a>}
+            {phone && !recipient && <p>Check the student’s phone number before sending a reminder.</p>}
+            {recipient && (!address || valid) && <a target="_blank" rel="noreferrer" className="underline"
+                href={recipient + "?text=" + encodeURIComponent(message)}>Review on WhatsApp · {phone}</a>}
         </div>
         <p className="mt-2 text-muted-foreground">Verify the recipient and amount. Record the payment in Fees only after checking your bank.</p>
     </details>
