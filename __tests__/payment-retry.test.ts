@@ -33,3 +33,22 @@ it("uses the same unique key for a retry across migrations, scoped to the teache
     await addPayment(data)
     expect(state.ids[4]).not.toBe(state.ids[3])
 })
+
+it.each([
+    ["amount", "0"],
+    ["amount", "0x10"],
+    ["amount", "1e3"],
+    ["amount", "12.340"],
+    ["monthPaidFor", "0999-12-01"],
+])("rejects invalid %s %s before writing a payment", async (key, value) => {
+    const form = new FormData()
+    form.set("studentId", "sample")
+    form.set("reference", crypto.randomUUID())
+    form.set("monthPaidFor", "2026-01-01")
+    form.set("amount", "12.34")
+    form.set(key, value)
+    const before = state.ids.length
+    const result = await addPayment(form)
+    expect(result.validationErrors?.[key]).toBeDefined()
+    expect(state.ids).toHaveLength(before)
+})
