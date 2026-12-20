@@ -31,7 +31,26 @@ it("shows the signed-in teacher's balance without requiring newer billing column
             }),
         },
     })
-    expect(html).toContain("₹89.75 due")
+    expect(html).toContain("Amount due · ₹89.75")
+    expect(html).toContain("Charged · ₹100.00")
+    expect(html).toContain("Net payments (after refunds) · ₹10.25")
     expect(html).not.toContain("Record refund")
     expect(html).not.toContain("Add a dated plan")
+})
+
+it("shows credit after a partial refund and distinguishes a settled balance", async () => {
+    const original = await prisma.student.findFirstOrThrow({ where: { id: "learner" } })
+    for (const [amount, expected] of [[-20, "Credit available · ₹30.00"], [-50, "Settled · ₹0.00 due"]] as const) {
+        vi.mocked(prisma.student.findFirstOrThrow).mockResolvedValueOnce({
+            ...original,
+            payments: [
+                { id: "p", amount: 150, date: new Date("2026-01-02") },
+                { id: "r", amount, refundOf: "p", date: new Date("2026-01-03") },
+            ],
+        } as unknown as typeof original)
+        const html = renderToStaticMarkup(await Balance({ id: "learner" }))
+        expect(html).toContain(expected)
+        expect(html).toContain("Charged · ₹100.00")
+        expect(html).toContain("Net payments (after refunds) · ₹" + (150 + amount).toFixed(2))
+    }
 })
