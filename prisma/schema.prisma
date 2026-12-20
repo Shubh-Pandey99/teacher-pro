@@ -111,6 +111,9 @@ model Payment {
   date         DateTime      @default(now())
   notes        String?
   status       PaymentStatus @default(PAID)
+
+  @@index([studentId])
+  @@index([refundOf])
 }
 
 model Course {
