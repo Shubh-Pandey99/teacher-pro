@@ -56,7 +56,7 @@ describe("Student Behavior", () => {
     })
 })
 
-it.each([null, "", "  ", "-1", "0.001", "20000000.01"])("rejects an invalid or missing cycle fee (%s)", async fee => {
+it.each([null, "", "  ", "-1", "0.001", "20000000.01", "0x10", "1e3", "1.001e1", "1.000"])("rejects an invalid or missing cycle fee (%s)", async fee => {
     vi.mocked(prisma.student.create).mockClear()
     const form = new FormData()
     form.set("name", "Test")
@@ -77,5 +77,17 @@ it.each(["0", "12.01", "20000000"])("accepts an explicit cycle fee of %s", async
     expect((await createStudent(form)).success).toBe(true)
     expect(prisma.student.create).toHaveBeenLastCalledWith(expect.objectContaining({
         data: expect.objectContaining({ monthlyFee: Number(fee) }),
+    }))
+})
+
+it("writes each selected weekday only once, matching roster imports", async () => {
+    const form = new FormData()
+    form.set("name", "Sam")
+    form.set("monthlyFee", "100")
+    form.set("monthlyQuota", "4")
+    for (const day of ["MON", "FRI", "MON"]) form.append("scheduleDays", day)
+    expect((await createStudent(form)).success).toBe(true)
+    expect(prisma.student.create).toHaveBeenLastCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ schedules: { create: [{ day: "MON" }, { day: "FRI" }] } }),
     }))
 })

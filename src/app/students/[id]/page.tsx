@@ -60,7 +60,7 @@ export default async function StudentProfilePage({ params, searchParams }: { par
                             <span className="font-medium">Schedule:</span> {schedule.join(", ")}
                         </div>
                         <div>
-                            <span className="font-medium">Joined:</span> {student.joiningDate.toLocaleDateString()}
+                            <span className="font-medium">Joined:</span> {student.joiningDate.toLocaleDateString("en-IN", { timeZone: "UTC" })}
                         </div>
                     </CardContent>
                 </Card>

@@ -1,11 +1,11 @@
-import { MAX_CYCLE_FEE } from "./cycle-fee"
+import { cycleFeeText } from "./cycle-fee"
 import { phoneDigits } from "./phone"
 import { z } from "zod"
 
 export const rowSchema = z.object({
     name: z.string().trim().min(1).max(100),
     phone: z.string().trim().refine(value => !value || phoneDigits(value) !== null),
-    fee: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/).refine(value => Number(value) <= MAX_CYCLE_FEE),
+    fee: cycleFeeText,
     quota: z.string().regex(/^(?:[1-9]|[12]\d|3[01])$/),
     days: z.string().regex(/^(?:MON|TUE|WED|THU|FRI|SAT|SUN)(?: (?:MON|TUE|WED|THU|FRI|SAT|SUN))*$/),
 })
