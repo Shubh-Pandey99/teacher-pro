@@ -29,8 +29,12 @@ export async function changeLesson(teacherId: string, form: FormData) {
         const features = await capabilities()
         if (!features.undo && operation === "Undo save") return "Undo requires the database update."
         await prisma.$transaction(async tx => {
-            const lesson = await tx.lesson.findFirst({ omit: { priorRoll: !features.undo }, where: { id, teacherId, revision } })
-            if (!lesson) throw new Notice("This session changed. Refresh before trying again.")
+            const lesson = await tx.lesson.findFirst({ omit: { priorRoll: !features.undo }, where: { id, teacherId } })
+            const changed = "This session changed. Refresh before trying again."
+            if (!lesson) throw new Notice(changed)
+            const retry = lesson.revision !== revision
+            if (retry && (operation !== "Save roll" || lesson.revision !== revision + 1 ||
+                !lesson.history.at(-1)?.includes(" · Save roll · "))) throw new Notice(changed)
             const where = { sessionKey: id, student: { teacherId } }
             const previous = await tx.attendance.findMany({ where })
             const active = lesson.state === "Scheduled"
@@ -52,6 +56,13 @@ export async function changeLesson(teacherId: string, form: FormData) {
                 if (undo && (Object.keys(undo).length !== ids.size || students.some(s => !(s.id in undo))))
                     throw new Notice("The roster changed. Review the current roll instead.")
                 const saved = new Map(previous.map(a => [a.studentId, a.status]))
+                // A committed save can lose its HTTP response. Acknowledge an exact
+                // retry without writing marks, advancing revision or replacing undo.
+                if (retry) {
+                    if (students.some(s => values["mark:" + s.id] !== (saved.get(s.id) ?? "")))
+                        throw new Notice(changed)
+                    return
+                }
                 const priorRoll = undo ? Prisma.DbNull : Object.fromEntries(students.map(s => [s.id, saved.get(s.id) ?? ""]))
                 const date = new Date(lesson.day)
                 for (const { id: studentId } of students) {
