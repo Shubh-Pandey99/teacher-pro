@@ -1,5 +1,6 @@
 
 "use server"
+import { literalName } from "@/lib/learner-search"
 
 import { capabilities } from "@/lib/session-schema"
 import { localDay } from "@/lib/session-days"
@@ -29,8 +30,8 @@ export async function getStudents(query?: string, sort: string = "name", group?:
                 enrolments: group === "unassigned" ? { none: {} } : group ? { some: { groupId: group } } : undefined,
                 OR: query
                     ? [
-                        { name: { contains: query, mode: "insensitive" } },
-                        { parentName: { contains: query, mode: "insensitive" } },
+                        { name: { contains: literalName(query), mode: "insensitive" } },
+                        { parentName: { contains: literalName(query), mode: "insensitive" } },
                     ]
                     : undefined,
             },
