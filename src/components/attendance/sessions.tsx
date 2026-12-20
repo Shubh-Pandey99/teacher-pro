@@ -24,7 +24,7 @@ export async function Sessions({ day }: { day: string }) {
         prisma.classGroup.findMany({ where: { teacherId }, include: { course: true }, orderBy: { name: "asc" } }),
         prisma.lesson.findMany({ omit: { priorRoll: !undo }, where: { teacherId, day }, orderBy: { time: "asc" }, include: {
             group: { include: { enrolments: { where: { student: { isActive: true,
-                joiningDate: { lt: new Date(day + "T23:59:59.999Z") } } },
+                joiningDate: { lte: new Date(day + "T23:59:59.999Z") } } },
                 select: { student: { select: { id: true, name: true } } } } } },
         } }),
         prisma.attendance.findMany({ where: { student: { teacherId }, date: new Date(day) } }),

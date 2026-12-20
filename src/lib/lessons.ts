@@ -41,7 +41,7 @@ export async function changeLesson(teacherId: string, form: FormData) {
                 if (lesson.day > localDay(lesson.zone)) throw new Notice("Future sessions cannot be marked.")
                 const students = await tx.student.findMany({ where: {
                     teacherId, isActive: true, enrolments: { some: { groupId: lesson.groupId } },
-                    joiningDate: { lt: new Date(lesson.day + "T23:59:59.999Z") },
+                    joiningDate: { lte: new Date(lesson.day + "T23:59:59.999Z") },
                 }, select: { id: true } })
                 const ids = new Set(students.map(s => s.id))
                 if (operation !== "Undo save" && (students.some(s => !form.has("mark:" + s.id)) ||

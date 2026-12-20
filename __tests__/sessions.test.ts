@@ -14,3 +14,8 @@ it("uses the teacher's local date for marking", () => {
     expect(localDay("America/New_York", now)).toBe("2026-12-31")
     expect(zone.safeParse("unknown").success).toBe(false)
 })
+
+it("rejects a series if a later session falls outside the calendar", () => {
+    expect(weekly("9998-12-24", 2)).toEqual(["9998-12-24", "9998-12-31"])
+    expect(() => weekly("9998-12-25", 2)).toThrow()
+})

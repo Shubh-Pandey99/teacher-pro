@@ -1,3 +1,4 @@
+import { paymentOptions } from "@/lib/payment-options"
 import { capabilities } from "@/lib/session-schema"
 import { adjacentPeriod, reportPeriod } from "@/lib/date-utils"
 
@@ -75,7 +76,7 @@ export default async function FeesPage({
                     key={monthName}
                     bankReferences={bankReferences}
                     initialMonth={format(new Date(currentYear, currentMonth, 1), "yyyy-MM")}
-                    students={studentStatuses.map(({ id, name, monthlyFee, remaining }) => ({ id, name, monthlyFee, remaining }))}
+                    students={paymentOptions(studentStatuses)}
                 />
             </div>
 
