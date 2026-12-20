@@ -175,6 +175,8 @@ jobs:
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY/git"
           branch="teacherpro-preview-$PR"
-          if gh api "$api/ref/heads/$branch" >/dev/null 2>&1; then
+          # A successful list with no exact match is safe. API errors must fail cleanup.
+          refs=$(gh api "$api/matching-refs/heads/$branch")
+          if jq -e --arg ref "refs/heads/$branch" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
             gh api --method DELETE "$api/refs/heads/$branch"
           fi

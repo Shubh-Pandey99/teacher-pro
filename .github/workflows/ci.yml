@@ -36,14 +36,23 @@ jobs:
           case "$GITHUB_EVENT_NAME" in
             pull_request) base=$(git rev-parse HEAD^1) ;;
             push) base=$BEFORE ;;
-            *) exit 0 ;;
+            *) base="" ;;
           esac
+          if [[ -z "$base" ]] || ! git diff --quiet "$base" HEAD -- .github/workflows scripts/test-preview.py; then
+            echo "workflows=true" >> "$GITHUB_OUTPUT"
+          fi
+          [[ -n "$base" ]] || exit 0
           if git diff --quiet "$base" HEAD -- . ':(exclude)README.md' &&
              git diff --name-only "$base" HEAD | grep -Fxq README.md; then
             test -f README.md && test -s README.md && test ! -L README.md || exit 1
             git diff --check "$base" HEAD -- README.md
             echo "docs=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Lint workflows and exercise preview scenarios
+        if: steps.scope.outputs.workflows == 'true'
+        run: |
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9 -shellcheck="" .github/workflows/*.yml
+          python3 scripts/test-preview.py
       - name: Start disposable PostgreSQL 16
         if: steps.scope.outputs.docs != 'true'
         run: |
