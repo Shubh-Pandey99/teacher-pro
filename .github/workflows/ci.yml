@@ -48,6 +48,11 @@ jobs:
           INTERNAL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
           MANUAL: ${{ inputs.target }}
         run: python3 -B .github/scripts/scope.py >> "$GITHUB_OUTPUT"
+      - name: Explain disabled previews
+        if: steps.scope.outputs.target == 'preview' && vars.PREVIEW_DATABASE_ISOLATED != 'true'
+        run: |
+          echo "::notice::Previews disabled until a separate preview database is configured. See DEPLOYMENT.md."
+          echo "Preview skipped because database isolation is unconfirmed." >> "$GITHUB_STEP_SUMMARY"
       - name: Start disposable PostgreSQL 16
         if: steps.scope.outputs.checks != 'docs'
         run: |
@@ -79,7 +84,10 @@ jobs:
   deploy:
     name: Request Vercel deployment
     needs: verify
-    if: needs.verify.outputs.target != 'none' && github.repository == 'Shubh-Pandey99/teacher-pro'
+    if: >-
+      github.repository == 'Shubh-Pandey99/teacher-pro' &&
+      (needs.verify.outputs.target == 'production' ||
+       (needs.verify.outputs.target == 'preview' && vars.PREVIEW_DATABASE_ISOLATED == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     concurrency:

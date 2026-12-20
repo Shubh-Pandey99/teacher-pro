@@ -6,7 +6,7 @@ GitHub Actions requests deployments from Vercel by commit SHA. Automatic Git dep
 
 - Require **TeacherPro CI** on main. Remove only the separate Vercel status requirement if present. The deployment job submits a request and links to the deployment. Verify readiness on Vercel.
 - Set the repository Actions secret `VERCEL_TOKEN` to a token scoped to the team owning TeacherPro. Rotate it before expiry. The workflow contains the non-secret project and team IDs.
-- Configure a separate preview database and preview authentication secret before enabling previews. Never copy production credentials into untrusted builds.
+- Keep production DATABASE_URL unchanged. Assign a separate database and authentication secret to Preview in Vercel. Apply reviewed migrations to that isolated database, then set the GitHub Actions repository variable PREVIEW_DATABASE_ISOLATED to true. Until then both manual and automatic previews are skipped. Production operates independently. Never copy production credentials into untrusted builds.
 - Opening a non-draft application PR in this repository or marking it ready requests a preview after verification. Drafts, fork PRs, Dependabot, migration changes and later pushes receive no automatic preview.
 - Use **Actions → CI → Run workflow** on the desired branch. Choose **preview** for a refresh, **verify** to run all checks, or **production** on main for a verified release or retry. The branch must still point to the verified revision.
 - Application changes on main deploy after verification. Documentation, test, workflow and migration-only changes skip deployment. For a combined application and migration release, apply reviewed backwards-compatible migrations before merging. CI migrates only its disposable database.
