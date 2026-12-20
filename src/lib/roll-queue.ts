@@ -58,16 +58,31 @@ export function removeUnchangedRoll(key: string, raw: string) {
     return true
 }
 
-export function rollSummary(raw: string) {
+// Local storage can be damaged or stale. Never replay arbitrary lesson commands.
+export function readQueuedRoll(owner: string, key: string, raw: string) {
     try {
-        const marks = Object.entries(JSON.parse(raw)).filter(([field]) => field.startsWith("mark:"))
-        if (marks.length) {
-            const present = marks.filter(([, mark]) => mark === "PRESENT").length
-            const absent = marks.filter(([, mark]) => mark === "ABSENT").length
-            return `${present} present · ${absent} absent · ${marks.length - present - absent} unmarked`
+        const { id, revision, operation, ...marks } = JSON.parse(raw)
+        if (typeof id !== "string" || !id || key !== rollPrefix(owner) + id ||
+            operation !== "Save roll" || typeof revision !== "string" || !/^\d+$/.test(revision)) return null
+
+        const entries = Object.entries(marks)
+        if (!entries.length) return null
+        const form = new FormData()
+        form.set("id", id)
+        form.set("revision", revision)
+        form.set("operation", operation)
+        let present = 0
+        let absent = 0
+        for (const [field, mark] of entries) {
+            if (!field.startsWith("mark:") || field.length === 5) return null
+            if (mark === "PRESENT") present++
+            else if (mark === "ABSENT") absent++
+            else if (mark !== "") return null
+            form.set(field, mark)
         }
+        const summary = `${present} present · ${absent} absent · ${entries.length - present - absent} unmarked`
+        return { form, summary }
     } catch {
-        // Keep damaged records visible so the teacher can decide whether to discard them.
+        return null
     }
-    return "Marks unavailable"
 }

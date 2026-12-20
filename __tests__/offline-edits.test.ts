@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest"
-import { removeUnchangedRoll, rollSummary, storeRoll } from "@/lib/roll-queue"
+import { removeUnchangedRoll, readQueuedRoll, storeRoll } from "@/lib/roll-queue"
 
 function roll(revision: string, status: string) {
     const form = new FormData()
+    form.set("operation", "Save roll")
     form.set("id", "class")
     form.set("revision", revision)
     form.set("mark:learner", status)
@@ -25,7 +26,7 @@ it("protects pending edits across revision changes and stale discard actions", (
     vi.stubGlobal("confirm", () => true)
     expect(storeRoll("owner", roll("3", "ABSENT"))).toBe(true)
     expect(removeUnchangedRoll(key, original)).toBe(false)
-    expect(rollSummary(localStorage.getItem(key)!)).toBe("0 present · 1 absent · 0 unmarked")
+    expect(readQueuedRoll("owner", key, localStorage.getItem(key)!)?.summary).toBe("0 present · 1 absent · 0 unmarked")
 })
 
 it("keeps concurrent changes when a confirmation is open", () => {
@@ -36,5 +37,26 @@ it("keeps concurrent changes when a confirmation is open", () => {
     })
     expect(storeRoll("owner", roll("1", "PRESENT"))).toBe(false)
     expect(localStorage.getItem(key)).toBe("other tab")
-    expect(rollSummary("other tab")).toBe("Marks unavailable")
+    expect(readQueuedRoll("owner", key, "other tab")).toBeNull()
+})
+
+it("replays the exact reviewed marks, including unmarked learners", () => {
+    const form = roll("0", "")
+    form.set("mark:b", "ABSENT")
+    form.set("mark:c", "PRESENT")
+    const raw = JSON.stringify(Object.fromEntries(form))
+    const saved = readQueuedRoll("owner", key, raw)!
+    expect(saved.summary).toBe("1 present · 1 absent · 1 unmarked")
+    expect(Object.fromEntries(saved.form)).toEqual(Object.fromEntries(form))
+    expect(readQueuedRoll("other", key, raw)).toBeNull()
+})
+
+it("refuses mismatched sessions, non-save commands and damaged marks", () => {
+    const valid = Object.fromEntries(roll("2", "PRESENT"))
+    for (const patch of [
+        { id: "other" }, { operation: "Clear roll" }, { revision: "" },
+        { "mark:learner": "unknown" }, { "mark:learner": undefined }, { day: "2026-01-01" },
+    ]) {
+        expect(readQueuedRoll("owner", key, JSON.stringify({ ...valid, ...patch }))).toBeNull()
+    }
 })
