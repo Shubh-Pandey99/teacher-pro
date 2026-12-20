@@ -72,7 +72,7 @@ jobs:
         if: steps.scope.outputs.docs != 'true'
       - run: npm run lint
         if: steps.scope.outputs.docs != 'true'
-      - run: npm test
+      - run: npm run test:full
         if: steps.scope.outputs.docs != 'true'
       - run: npm run build
         if: steps.scope.outputs.docs != 'true'

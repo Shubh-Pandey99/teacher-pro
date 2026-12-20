@@ -60,14 +60,36 @@ Branch from current `main` and open a focused pull request linked to its issue. 
 
 The [CI workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. For README-only changes, it checks the file and whitespace. All other changes run the full suite. The full suite installs locked dependencies, validates Prisma, applies migrations to a disposable PostgreSQL database, checks schema drift, lints, tests and builds. The badge above tracks pushes to `main`. Check production deployment separately.
 
-Run these checks locally against a migrated development database.
+Run unit tests without database writes. The five database tests are intentionally skipped in this mode.
 
 ```sh
 npm run lint
-npm test
+npm run test:unit
 npx prisma validate
 npm run build
 ```
+
+### Full database tests
+
+Use a fresh disposable PostgreSQL 16 container. These commands assume port 5470 is free and Docker is installed. Run them in a subshell so your usual connection stays unchanged.
+
+```sh
+(
+  set -eu
+  id=$(docker run -d --rm -p 127.0.0.1:5470:5432 -e POSTGRES_USER=studio -e POSTGRES_DB=postgres -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16)
+  trap 'docker stop "$id" >/dev/null' EXIT
+  for attempt in $(seq 1 30); do
+    docker exec "$id" pg_isready -h 127.0.0.1 -U studio -d postgres && break
+    sleep 1
+  done
+  docker exec "$id" pg_isready -h 127.0.0.1 -U studio -d postgres
+  export DATABASE_URL=postgresql://studio@127.0.0.1:5470/postgres
+  npx prisma migrate deploy
+  npm run test:full
+)
+```
+
+The full runner rejects unrecognized connections and skipped tests. Only the disposable loopback fixture and CI database are allowed. Never point the fixture at real data.
 
 ## Code map
 

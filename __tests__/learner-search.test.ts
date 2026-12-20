@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { expect, it, vi } from "vitest"
+import { databaseTest } from "./database"
+import { expect, vi } from "vitest"
 import { prisma } from "@/lib/prisma"
 import { getStudents } from "@/lib/actions/student"
 import { ask } from "@/lib/actions/assistant"
@@ -7,7 +8,7 @@ import { ask } from "@/lib/actions/assistant"
 vi.mock("@/auth", () => ({ auth: async () => ({ user: { id: "search-owner" } }) }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
-it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgres:ci_only@localhost:5432/teacherpro_test"].includes(process.env.DATABASE_URL ?? ""))("matches literal punctuation in roster searches and assistant drafts", async () => {
+databaseTest("matches literal punctuation in roster searches and assistant drafts", async () => {
     const teacherId = "search-owner"
     await prisma.teacher.create({ data: { id: teacherId, email: "search@example.invalid", password: "unused" } })
     try {
