@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
 import { queueRoll } from "./pending-rolls"
 import { Button } from "@/components/ui/button"
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button"
 export function SessionForm({ owner, children, actions, bulk = false }: {
     owner: string; children: React.ReactNode; actions: string[]; bulk?: boolean
 }) {
+    const router = useRouter()
     const [pending, setPending] = useState(false)
     const [error, setError] = useState("")
     async function submit(event: FormEvent<HTMLFormElement>) {
@@ -19,7 +21,12 @@ export function SessionForm({ owner, children, actions, bulk = false }: {
         try {
             const response = await fetch("/api/lessons", { method: "POST", body: form, headers: { "X-TeacherPro": owner } })
             if (response.status === 204) {
-                if (form.has("day")) location.assign("/attendance?date=" + form.get("day"))
+                if (form.has("day")) {
+                    router.push("/attendance?date=" + encodeURIComponent(String(form.get("day"))))
+                    router.refresh()
+                    setError("")
+                    setPending(false)
+                }
                 else location.reload()
                 return
             }

@@ -57,8 +57,13 @@ jobs:
           cache: npm
       - run: echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
         if: steps.scope.outputs.docs != 'true'
-      - run: npm ci --prefer-offline --no-fund
+      - run: npm ci --prefer-offline --no-fund --no-audit
         if: steps.scope.outputs.docs != 'true'
+      - name: Check dependency advisories
+        if: steps.scope.outputs.docs != 'true'
+        run: |
+          npm audit --json --audit-level=none > "$RUNNER_TEMP/audit.json"
+          node scripts/check-audit.mjs < "$RUNNER_TEMP/audit.json"
       - run: ./node_modules/.bin/prisma validate
         if: steps.scope.outputs.docs != 'true'
       - run: ./node_modules/.bin/prisma migrate deploy
