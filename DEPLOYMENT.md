@@ -1,16 +1,8 @@
 # TeacherPro on Vercel and PostgreSQL
 
-## Deployment policy
+Every push to `main` triggers a production deployment through the existing Vercel integration. CI runs independently. On a trusted same-repository PR targeting main, the repository owner can check **Deploy preview** in the description. Uncheck and recheck after pushing to refresh. Ordinary PR commits do not request deployments once the branch contains this configuration.
 
-GitHub Actions requests deployments from Vercel by commit SHA. Automatic Git deployments are disabled in vercel.json. Keep the Git integration connected for repository access.
-
-- Require **TeacherPro CI** on main. Remove only the separate Vercel status requirement if present. The deployment job submits a request and links to the deployment. Verify readiness on Vercel.
-- Set the repository Actions secret `VERCEL_TOKEN` to a token scoped to the team owning TeacherPro. Rotate it before expiry. The workflow contains the non-secret project and team IDs.
-- Keep production DATABASE_URL unchanged. Assign a separate database and authentication secret to Preview in Vercel. Apply reviewed migrations to that isolated database, then set the GitHub Actions repository variable PREVIEW_DATABASE_ISOLATED to true. Until then both manual and automatic previews are skipped. Production operates independently. Never copy production credentials into untrusted builds.
-- Opening a non-draft application PR in this repository or marking it ready requests a preview after verification. Drafts, fork PRs, Dependabot, migration changes and later pushes receive no automatic preview.
-- Use **Actions → CI → Run workflow** on the desired branch. Choose **preview** for a refresh, **verify** to run all checks, or **production** on main for a verified release or retry. The branch must still point to the verified revision.
-- Application changes on main deploy after verification. Documentation, test, workflow and migration-only changes skip deployment. For a combined application and migration release, apply reviewed backwards-compatible migrations before merging. CI migrates only its disposable database.
-- If deployment is rejected, the last successful release remains live. Check quota and credentials before a manual retry. Avoid enabling both Git deployments and workflow deployments together.
+The workflow uses GitHub's built-in token to point a reserved `teacherpro-preview-<PR number>` branch at the selected commit. Vercel builds that branch. Closing the PR removes the branch. Do not use that prefix for development. No Vercel API token is needed. A preview may access production data while DATABASE_URL is shared. Avoid writes and only preview trusted code.
 
 Use Node 24 and run `npm ci` from the repository root. Set `DATABASE_URL` and a separate random `AUTH_SECRET` (generate with `openssl rand -base64 32`) in each environment. Give previews an isolated PostgreSQL database. Use a direct connection for migration commands.
 

@@ -1,5 +1,11 @@
 {
-    "git": { "deploymentEnabled": false },
+    "git": {
+        "deploymentEnabled": {
+            "**": false,
+            "main": true,
+            "teacherpro-preview-*": true
+        }
+    },
     "installCommand": "npm ci --include=dev",
     "buildCommand": "npm run build"
 }
