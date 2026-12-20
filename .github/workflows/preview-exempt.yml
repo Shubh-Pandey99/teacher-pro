@@ -1,0 +1,29 @@
+name: Non-previewable revisions
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+  merge_group:
+
+# Fork PRs have read-only tokens. Publish only the exemption from the base
+# workflow, without checking out or executing any contributor code.
+permissions:
+  statuses: write
+
+jobs:
+  exempt:
+    if: >-
+      github.event_name == 'merge_group' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Report preview exemption
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f context="Preview Validation" -f state=success \
+            -f description="No preview deployment is available for this revision." --silent

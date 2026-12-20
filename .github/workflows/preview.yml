@@ -10,8 +10,46 @@ concurrency:
   group: teacherpro-preview-${{ github.event.number }}
   cancel-in-progress: true
 
+env:
+  PR: ${{ github.event.number }}
+  SHA: ${{ github.event.pull_request.head.sha }}
+  CHECK: Preview Validation
+  MARKER: preview-required
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
 jobs:
+  initialize:
+    name: Set initial preview status
+    if: >-
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      pull-requests: read
+      statuses: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Carry an unresolved preview across pushes and reruns
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          pr=$(gh api "$api/pulls/$PR")
+          jq -e --arg sha "$SHA" '.state == "open" and .head.sha == $sha' <<< "$pr" >/dev/null
+          if jq -e --arg label "$MARKER" 'any(.labels[]; .name == $label)' <<< "$pr" >/dev/null; then
+            state=failure
+            message="Previous preview unresolved. Approve a successful preview of this revision."
+          else
+            state=success
+            message="No unresolved preview. Deployment is optional."
+          fi
+          gh api --method POST "$api/statuses/$SHA" -f context="$CHECK" -f state="$state" \
+            -f description="$message" -f target_url="$RUN_URL" --silent
+
   preview:
+    needs: initialize
     name: Vercel Preview
     if: >-
       github.event.action != 'closed' && !github.event.pull_request.draft &&
@@ -23,16 +61,15 @@ jobs:
     permissions:
       actions: read
       contents: write
-      pull-requests: read
-      statuses: read
+      pull-requests: write
+      issues: write
+      statuses: write
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Verify approval and PR revision
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY"
@@ -47,12 +84,29 @@ jobs:
           current=$(gh api "$api/pulls/$PR" --jq 'select(.state == "open" and .draft == false) | .head.sha')
           [[ "$current" == "$SHA" ]] || { echo "::error::The PR changed. Approve the latest run."; exit 1; }
 
+      - name: Block merging before requesting any build
+        id: lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          gh api --method POST "$api/statuses/$SHA" -f context="$CHECK" -f state=pending \
+            -f description="Approved preview in progress" -f target_url="$RUN_URL" --silent
+          if ! gh api "$api/labels/$MARKER" --silent; then
+            gh api --method POST "$api/labels" -f name="$MARKER" -f color=bf5700 \
+              -f description="A successful preview is required before merging" --silent ||
+              gh api "$api/labels/$MARKER" --silent
+          fi
+          gh api --method POST "$api/issues/$PR/labels" -f "labels[]=$MARKER" --silent
+          # A push during setup must not start an obsolete deployment.
+          current=$(gh api "$api/pulls/$PR" --jq 'select(.state == "open" and .draft == false) | .head.sha')
+          [[ "$current" == "$SHA" ]]
+
       - name: Request the approved preview
         id: request
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY"
@@ -85,6 +139,28 @@ jobs:
           echo "::error::No final Vercel status for $PREVIEW within eight minutes."
           exit 1
 
+      - name: Release only the successfully previewed revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          current=$(gh api "$api/pulls/$PR" --jq 'select(.state == "open") | .head.sha')
+          [[ "$current" == "$SHA" ]]
+          gh api --method DELETE "$api/issues/$PR/labels/$MARKER" --silent
+          gh api --method POST "$api/statuses/$SHA" -f context="$CHECK" -f state=success \
+            -f description="Vercel confirmed this revision" \
+            -f target_url="https://teacherpro-git-teacherpro-preview-$PR-shubh-pandey99s-projects.vercel.app" --silent
+
+      - name: Keep unsuccessful previews blocked
+        if: (failure() || cancelled()) && steps.lock.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f context="$CHECK" -f state=failure -f target_url="$RUN_URL" \
+            -f description="Preview incomplete or failed. Fix and approve another preview." --silent
+
   cleanup:
     if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
@@ -95,7 +171,6 @@ jobs:
       - name: Remove the reserved preview branch
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.number }}
         run: |
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY/git"
