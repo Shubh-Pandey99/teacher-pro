@@ -37,7 +37,15 @@ export async function Balance({ id, result }: { id: string; result?: string }) {
     return <section id="billing" className="glass space-y-4 rounded-xl p-5 text-sm">
         <h2 className="text-lg font-semibold">Balance details</h2>
         {result && <p role="status">{messages[result]}</p>}
-        <p>₹{bill.total} charged − ₹{bill.paid} net payments = {bill.credit ? "₹" + bill.credit + " credit" : "₹" + bill.due + " due"}</p>
+        <div aria-label="Account balance summary" className="space-y-1">
+            <p>Charged · ₹{bill.total.toFixed(2)}</p>
+            <p>Net payments (after refunds) · ₹{bill.paid.toFixed(2)}</p>
+            <p className="font-medium">{bill.credit > 0
+                ? `Credit available · ₹${bill.credit.toFixed(2)}`
+                : bill.due > 0
+                    ? `Amount due · ₹${bill.due.toFixed(2)}`
+                    : "Settled · ₹0.00 due"}</p>
+        </div>
         <p>Original package · ₹{account.monthlyFee} for {account.monthlyQuota} classes. Earlier rate changes cannot be verified.</p>
         {account.agreements?.map(a => <p key={a.id}>From {a.start} · {a.kind} · ₹{a.paise / 100}{a.kind === "PACKAGE" && " for " + a.classes + " classes"}</p>)}
         <details><summary className="cursor-pointer">Charges and allocations · oldest first</summary>
