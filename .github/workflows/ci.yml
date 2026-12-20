@@ -53,6 +53,12 @@ jobs:
         run: |
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9 -shellcheck="" .github/workflows/*.yml
           python3 scripts/test-preview.py
+      - name: Start disposable PostgreSQL 16
+        if: steps.scope.outputs.docs != 'true'
+        run: |
+          sudo pg_ctlcluster 16 main start
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'ci_only'"
+          sudo -u postgres createdb teacherpro_test
       - uses: actions/setup-node@v4
         if: steps.scope.outputs.docs != 'true'
         with:
@@ -60,9 +66,13 @@ jobs:
           cache: npm
       - run: echo "AUTH_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
         if: steps.scope.outputs.docs != 'true'
-      - name: Install locked packages, check advisories and prepare PostgreSQL
+      - run: npm ci --prefer-offline --no-fund --no-audit
         if: steps.scope.outputs.docs != 'true'
-        run: bash scripts/ci-setup.sh
+      - name: Check dependency advisories
+        if: steps.scope.outputs.docs != 'true'
+        run: |
+          npm audit --json --audit-level=none > "$RUNNER_TEMP/audit.json"
+          node scripts/check-audit.mjs < "$RUNNER_TEMP/audit.json"
       - run: ./node_modules/.bin/prisma validate
         if: steps.scope.outputs.docs != 'true'
       - run: ./node_modules/.bin/prisma migrate deploy
