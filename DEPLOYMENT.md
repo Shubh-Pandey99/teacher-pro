@@ -1,6 +1,13 @@
 # TeacherPro on Vercel and PostgreSQL
 
-Every push to `main` deploys to production through the existing Vercel integration. Keep **TeacherPro CI** required. Leave **Vercel Preview** optional.
+Every push to `main` deploys to production through the existing Vercel integration. In the branch rule for `main`, require **TeacherPro CI** and the commit status **Preview Validation** from GitHub Actions. Leave the **Vercel Preview** job and Vercel's own status optional. Enable the new requirement after the workflow has run and existing PRs have picked up this change.
+
+## Conditional merge check
+
+- A new PR can merge after CI passes without approving a preview. Waiting for review alone does not block it.
+- The approved job posts a pending status before requesting a build. It applies the managed `preview-required` label so a failed, timed-out or interrupted preview stays unresolved across pushes. Do not edit this label by hand.
+- After a failure, push the fix or rerun the preview workflow, then approve a new preview. Only a successful Vercel result for the current revision clears the label and passes the status. A later push starts optional again.
+- Forks, Dependabot and merge queue revisions do not run previews. A separate trusted workflow publishes their exemption without running PR code.
 
 ## Optional previews
 
