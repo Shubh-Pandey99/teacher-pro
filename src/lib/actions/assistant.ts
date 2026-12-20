@@ -8,6 +8,10 @@ import { prisma } from "@/lib/prisma"
 
 type Answer = { text: string; href?: string }
 
+function multipleMatch(s: { name: string; id: string }) {
+    return { text: "Multiple matches. Check the profile for " + s.name + " before drafting.", href: "/students/" + s.id }
+}
+
 export async function ask(_: Answer[], form: FormData): Promise<Answer[]> {
     const { user } = await getAuthorizedSession()
     const teacherId = user.id
@@ -39,6 +43,28 @@ export async function ask(_: Answer[], form: FormData): Promise<Answer[]> {
     }
     const q = typeof value === "string" && value.length <= 150 && parseQuestion(value)
     if (!q) return [{ text: "Try a question below. This tool can only look up records and draft text." }]
+    if (q.kind === "progress") {
+        const where = { teacherId, isActive: true, name: { contains: literalName(q.name), mode: "insensitive" as const } }
+        const matches = await prisma.student.findMany({
+            where, select: { id: true, name: true }, orderBy: { name: "asc" },
+        })
+        if (!matches.length) return [{ text: "No matching active learner." }]
+        if (matches.length > 1) return matches.map(multipleMatch)
+        const [student] = matches
+        const counts = await prisma.attendance.groupBy({
+            by: ["status"],
+            where: { studentId: student.id, student: where, status: { in: ["PRESENT", "ABSENT"] } },
+            _count: true,
+        })
+        const count = (status: string) => counts.find(c => c.status === status)?._count ?? 0
+        const present = count("PRESENT")
+        const absent = count("ABSENT")
+        return [{
+            text: student.name + " has attended " + present + (present === 1 ? " class" : " classes") +
+                " with " + absent + (absent === 1 ? " absence" : " absences") + " across all recorded dates.",
+            href: "/students/" + student.id,
+        }]
+    }
     const { keys, billing } = await capabilities()
     if (q.kind === "schedule") {
         if (!keys) return [{ text: "Group sessions need the database update. Open the daily roll instead.", href: "/attendance?date=" + q.day }]
@@ -55,15 +81,13 @@ export async function ask(_: Answer[], form: FormData): Promise<Answer[]> {
         where: { teacherId, isActive: true, ...(q.name ? { name: { contains: literalName(q.name), mode: "insensitive" } } : {}) },
         select: {
             id: true, name: true, monthlyFee: true, monthlyQuota: true,
-            attendance: { select: { date: true, status: true } },
+            attendance: { where: { status: "PRESENT" }, select: { date: true, status: true } },
             payments: { select: { id: true, amount: true, amountPaise: billing, refundOf: billing, date: true } },
             agreements: billing,
         }, orderBy: { name: "asc" },
     })
-    if (q.name && students.length > 1) return students.map(s => ({
-        text: "Multiple matches. Check the profile for " + s.name + " before drafting.",
-        href: "/students/" + s.id,
-    }))
-    const answers = students.map(s => ({ text: answerFor(s, q.kind), href: "/students/" + s.id })).filter(a => a.text)
+    if (q.name && students.length > 1) return students.map(multipleMatch)
+    const { kind } = q
+    const answers = students.map(s => ({ text: answerFor(s, kind), href: "/students/" + s.id })).filter(a => a.text)
     return answers.length ? answers : [{ text: q.name ? "No matching active learner." : "No outstanding balances for active students." }]
 }
