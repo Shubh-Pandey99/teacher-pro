@@ -1,6 +1,8 @@
 
 "use client"
 
+import type { paymentOptions } from "@/lib/payment-options"
+
 import { useState, useTransition } from "react"
 import {
     Dialog,
@@ -22,7 +24,7 @@ import { addPayment } from "@/lib/actions/fees"
 import { toast } from "sonner"
 import { Plus, Loader2 } from "lucide-react"
 
-export function AddPaymentDialog({ students, initialMonth, bankReferences }: { bankReferences: boolean; initialMonth: string; students: { id: string; name: string; monthlyFee: number; remaining: number }[] }) {
+export function AddPaymentDialog({ students, initialMonth, bankReferences }: { bankReferences: boolean; initialMonth: string; students: ReturnType<typeof paymentOptions> }) {
     const [open, setOpen] = useState(false)
     const [isPending, startTransition] = useTransition()
 
@@ -78,6 +80,8 @@ export function AddPaymentDialog({ students, initialMonth, bankReferences }: { b
         }
     }
 
+    if (!students.length) return <p className="text-sm text-muted-foreground">No active learners or outstanding balances.</p>
+
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
@@ -104,7 +108,7 @@ export function AddPaymentDialog({ students, initialMonth, bankReferences }: { b
                             <SelectContent>
                                 {students.map((s) => (
                                     <SelectItem key={s.id} value={s.id}>
-                                        {s.name} — ₹{s.monthlyFee}
+                                        {s.name} — ₹{s.settlementLimit ?? s.monthlyFee}{s.settlementLimit !== undefined && " due"}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
@@ -130,7 +134,7 @@ export function AddPaymentDialog({ students, initialMonth, bankReferences }: { b
                     <div className="space-y-1.5">
                         <Label className="text-sm font-semibold text-foreground/80">Amount (₹)</Label>
                         <Input
-                            type="number" step="0.01"
+                            type="number" step="0.01" min="0.01" max={selectedInfo?.settlementLimit}
                             value={amount}
                             onChange={(e) => setAmount(e.target.value)}
                             required
@@ -144,7 +148,7 @@ export function AddPaymentDialog({ students, initialMonth, bankReferences }: { b
                         )}
                         {selectedInfo && selectedInfo.remaining > 0 && (
                             <p className="text-xs font-medium mt-1 text-foreground">
-                                Pending balance: ₹{selectedInfo.remaining.toLocaleString()}
+                                {selectedInfo.settlementLimit === undefined ? "Pending balance" : "Maximum settlement"} · ₹{selectedInfo.remaining.toLocaleString("en-IN")}
                             </p>
                         )}
                     </div>
