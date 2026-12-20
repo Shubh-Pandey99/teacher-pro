@@ -32,7 +32,7 @@ Keep [account backups](https://teacher-proffesional.vercel.app/api/backup) priva
 
 On a trusted device, open TeacherPro in a supported browser and use its install or Add to Home Screen option. The installed app opens Attendance. Sign in and open the roll while online. An offline launch offers **Retry this page**, which keeps the selected date and filters.
 
-If a save fails during a connection loss, keep the browser data on the same device, reconnect, open Attendance and select **Sync**. A newer roll or changed roster requires review. Sign-out asks before discarding your pending rolls. Other teachers’ queues remain on the device. Use a trusted device. The offline fallback cannot load a fresh roster.
+If a save fails during a connection loss, keep the browser data on the same device, reconnect, open Attendance and select **Sync**. Newly queued rolls show the class date. After a successful sync, Attendance opens that date even if you relaunched the app on a different day. Older undated rolls still sync from the current page. A newer roll or changed roster requires review. Sign-out asks before discarding your pending rolls. Other teachers’ queues remain on the device. Use a trusted device. The offline fallback cannot load a fresh roster.
 
 ### Reading the numbers
 

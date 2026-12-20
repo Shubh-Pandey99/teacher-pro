@@ -5,8 +5,8 @@ import { useState, type FormEvent } from "react"
 import { queueRoll } from "./pending-rolls"
 import { Button } from "@/components/ui/button"
 
-export function SessionForm({ owner, children, actions, bulk = false }: {
-    owner: string; children: React.ReactNode; actions: string[]; bulk?: boolean
+export function SessionForm({ owner, children, actions, rollDate }: {
+    owner: string; children: React.ReactNode; actions: string[]; rollDate?: string
 }) {
     const router = useRouter()
     const [pending, setPending] = useState(false)
@@ -34,7 +34,7 @@ export function SessionForm({ owner, children, actions, bulk = false }: {
         } catch {
             if (operation === "Save roll") {
                 try {
-                    setError(queueRoll(owner, form)
+                    setError(queueRoll(owner, form, rollDate)
                         ? "Saved on this device. Reconnect and sync from Attendance."
                         : "Your earlier roll was kept. These edits were not saved. Review pending rolls before retrying.")
                 } catch { setError("Storage unavailable. Keep this page open and retry when connected.") }
@@ -43,7 +43,7 @@ export function SessionForm({ owner, children, actions, bulk = false }: {
         setPending(false)
     }
     return <form onSubmit={submit} className="space-y-3">
-        {bulk && <div className="flex gap-3">
+        {rollDate && <div className="flex gap-3">
             <Button type="button" variant="outline" onClick={event => {
                 event.currentTarget.form?.querySelectorAll<HTMLSelectElement>("select").forEach(input => input.value = "PRESENT")
             }}>Select all present</Button>

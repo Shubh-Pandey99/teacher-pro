@@ -60,3 +60,19 @@ it("refuses mismatched sessions, non-save commands and damaged marks", () => {
         expect(readQueuedRoll("owner", key, JSON.stringify({ ...valid, ...patch }))).toBeNull()
     }
 })
+
+it("keeps the class date for relaunch without sending it as part of the roll", () => {
+    const form = roll("3", "ABSENT")
+    expect(storeRoll("owner", form, "2026-01-05")).toBe(true)
+    const saved = readQueuedRoll("owner", key, localStorage.getItem(key)!)!
+    expect(saved.date).toBe("2026-01-05")
+    expect(Object.fromEntries(saved.form)).toEqual(Object.fromEntries(form))
+})
+
+it("supports legacy rolls and rejects corrupt date hints", () => {
+    const fields = Object.fromEntries(roll("1", "PRESENT"))
+    expect(readQueuedRoll("owner", key, JSON.stringify(fields))).toMatchObject({ date: undefined })
+    for (const classDate of ["2026-02-30", "2026-01-05&other=value", null]) {
+        expect(readQueuedRoll("owner", key, JSON.stringify({ ...fields, classDate }))).toBeNull()
+    }
+})
