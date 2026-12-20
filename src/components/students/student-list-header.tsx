@@ -79,13 +79,9 @@ export function StudentListHeader({ groups }: { groups?: { id: string; name: str
             </DropdownMenu>
 
             {/* Add Student */}
-            <Link href="/students/new" aria-label="Add student">
-                <button
-                    className="studio-action"
-                >
-                    <Plus className="h-4 w-4" />
-                    <span className="hidden sm:inline">Add Student</span>
-                </button>
+            <Link href="/students/new" aria-label="Add student" className="studio-action">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">Add Student</span>
             </Link>
         </div>
     )
