@@ -4,7 +4,7 @@
 import { localDay } from "@/lib/session-days"
 import { z } from "zod"
 import { ledger } from "@/lib/billing"
-import { capabilities, billingRelations } from "@/lib/session-schema"
+import { capabilities } from "@/lib/session-schema"
 import { prisma } from "@/lib/prisma"
 
 const attendanceStatusSchema = z.enum(["PRESENT", "ABSENT", "HOLIDAY", "CANCELLED"])
@@ -33,43 +33,39 @@ export async function getAttendanceByDate(date: Date) {
         const startOfDay = new Date(date.toISOString().slice(0, 10))
         const endOfDay = new Date(startOfDay.getTime() + 86400000 - 1)
 
-        const students = await prisma.student.findMany({
-            where: { teacherId: session.user.id, isActive: true },
-            include: { schedules: true },
+        const { keys: sessions, billing } = await capabilities()
+        const eligible = { teacherId: session.user.id, isActive: true, joiningDate: { lte: endOfDay } }
+        const day = startOfDay.toISOString().slice(0, 10)
+        const roster = await prisma.student.findMany({
+            where: eligible,
+            select: {
+                id: true, name: true, phone: true, isActive: true, schedules: { select: { day: true } },
+                monthlyFee: true, monthlyQuota: true,
+                agreements: billing && { where: { start: { lte: day } } },
+                attendance: {
+                    where: { status: "PRESENT", date: { lte: endOfDay } },
+                    select: { date: true, status: true },
+                },
+            },
             orderBy: { name: "asc" },
         })
-
-        const sessions = (await capabilities()).keys
         const attendance = await prisma.attendance.findMany({
             select: { studentId: true, status: true },
             where: {
                 sessionKey: sessions ? "daily" : undefined,
-                student: { teacherId: session.user.id, isActive: true },
-                date: {
-                    gte: startOfDay,
-                    lte: endOfDay,
-                },
+                student: eligible,
+                date: { gte: startOfDay, lte: endOfDay },
             },
         })
 
-        // Fetch ALL present attendance and ALL payments for these students to calculate their lifecycle progress
-        const studentsData = await prisma.student.findMany({
-            where: { teacherId: session.user.id, isActive: true },
-            include: {
-                attendance: { where: { status: "PRESENT" }, select: { date: true, status: true } },
-                ...await billingRelations()
-            }
+        const monthlyCounts: Record<string, number> = {}
+        const students = roster.map(student => {
+            const { progress, active } = ledger({ ...student, payments: [] }, day)
+            monthlyCounts[student.id] = progress.displayCount
+            const { id, name, phone, isActive, schedules } = student
+            return { id, name, phone, isActive, schedules, monthlyQuota: active.kind === "PACKAGE" ? active.classes : 0 }
         })
-
-        const limits = new Map<string, number>()
-        const countsMap: Record<string, number> = {}
-        studentsData.forEach(s => {
-            const { progress, active } = ledger(s)
-            limits.set(s.id, active.kind === "PACKAGE" ? active.classes : 0)
-            countsMap[s.id] = Number(progress.displayCount)
-        })
-
-        return { success: true, sessions, students: students.map(s => ({ ...s, monthlyQuota: limits.get(s.id) ?? s.monthlyQuota })), attendance, monthlyCounts: countsMap }
+        return { success: true, sessions, students, attendance, monthlyCounts }
     } catch (error) {
         console.error("getAttendanceByDate Error:", error)
         return { success: false, error: "Failed to load attendance data", students: [], attendance: [], monthlyCounts: {} }
