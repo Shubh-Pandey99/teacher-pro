@@ -1,0 +1,57 @@
+name: PR preview
+on:
+  pull_request_target:
+    branches: [main]
+    types: [edited, closed]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: teacherpro-preview-${{ github.event.number }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    # Only use the base workflow. Never check out or execute PR code here.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'closed' ||
+        (github.actor == github.repository_owner &&
+         contains(github.event.pull_request.body, '- [x] Deploy preview') &&
+         !contains(github.event.changes.body.from, '- [x] Deploy preview')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Point the preview branch at the selected commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          number=$(jq -r '.number' "$GITHUB_EVENT_PATH")
+          [[ "$number" =~ ^[0-9]+$ ]]
+          branch="teacherpro-preview-$number"
+          api="repos/$GITHUB_REPOSITORY"
+          ref="$api/git/refs/heads/$branch"
+          if jq -e '.action == "closed"' "$GITHUB_EVENT_PATH" >/dev/null; then
+            if gh api "$api/git/ref/heads/$branch" >/dev/null 2>&1; then
+              gh api --method DELETE "$ref"
+            fi
+            exit 0
+          fi
+          # A title edit, quoted text or a checked box left over from an earlier push is not a request.
+          jq -e '
+            def checked: (. // "" | split("\n") | any(test("^- \\[[xX]\\] Deploy preview\\s*$")));
+            (.changes | has("body")) and (.changes.body.from | checked | not) and
+            (.pull_request.body | checked)
+          ' "$GITHUB_EVENT_PATH" >/dev/null || exit 0
+          sha=$(jq -r '.pull_request.head.sha' "$GITHUB_EVENT_PATH")
+          current=$(gh api "$api/pulls/$number" --jq 'select(.state == "open") | .head.sha')
+          [[ "$sha" == "$current" ]] || { echo "PR changed. Toggle again to deploy the new revision."; exit 1; }
+          if gh api "$api/git/ref/heads/$branch" >/dev/null 2>&1; then
+            gh api --method PATCH "$ref" -f sha="$sha" -F force=true --silent
+          else
+            gh api --method POST "$api/git/refs" -f ref="refs/heads/$branch" -f sha="$sha" --silent
+          fi
+          echo "Preview requested for $sha on $branch. See the Vercel commit status." >> "$GITHUB_STEP_SUMMARY"
