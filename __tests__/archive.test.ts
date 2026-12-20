@@ -4,6 +4,7 @@ import { databaseTest } from "./database"
 import { expect, vi } from "vitest"
 import { prisma } from "@/lib/prisma"
 import { setStudentActive } from "@/lib/actions/student"
+import { getDashboardStats } from "@/lib/actions/dashboard"
 import { getMonthlyReport } from "@/lib/actions/reports"
 import { upsertAttendance } from "@/lib/actions/attendance"
 vi.mock("@/auth", () => ({ auth: async () => ({ user: { id: "archive-owner" } }) }))
@@ -29,6 +30,9 @@ databaseTest("retains archived marks and net receipts, isolates owners and resto
         expect((await getMonthlyReport(3, 2025)).reportData).toMatchObject([{ present: 1, pending: 50, assigned: 50, received: 0 }])
         expect((await getMonthlyReport(4, 2025)).summary).toMatchObject({ totalReceived: 60, totalAssigned: 0 })
         expect((await getMonthlyReport(5, 2025)).summary.totalReceived).toBe(-10)
+        expect(await getDashboardStats()).toMatchObject({
+            totalStudents: 0, totalPendingAmount: 50, studentProgress: [], absentAlerts: [],
+        })
         const settle = () => {
             const form = new FormData()
             form.set("studentId", owner)
