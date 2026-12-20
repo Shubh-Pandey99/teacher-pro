@@ -1,4 +1,5 @@
 "use server"
+import { literalName } from "@/lib/learner-search"
 
 import { getAuthorizedSession } from "@/lib/action-utils"
 import { answerFor, lessonSummary, parseQuestion } from "@/lib/assistant"
@@ -51,7 +52,7 @@ export async function ask(_: Answer[], form: FormData): Promise<Answer[]> {
             [{ text: "No group sessions on " + q.day + ". Check the daily roll for private classes.", href }]
     }
     const students = await prisma.student.findMany({
-        where: { teacherId, isActive: true, ...(q.name ? { name: { contains: q.name, mode: "insensitive" } } : {}) },
+        where: { teacherId, isActive: true, ...(q.name ? { name: { contains: literalName(q.name), mode: "insensitive" } } : {}) },
         select: {
             id: true, name: true, monthlyFee: true, monthlyQuota: true,
             attendance: { select: { date: true, status: true } },
