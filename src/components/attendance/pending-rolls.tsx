@@ -66,7 +66,7 @@ export function PendingRolls({ owner }: { owner: string }) {
                     }
                 }}>Discard</Button>
             </div>
-        })
+        })}
         <p>{message}</p>
     </section>
 }
