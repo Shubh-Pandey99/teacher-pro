@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { addPayment, deletePayment, getRecentPayments } from "@/lib/actions/fees"
 import { expect, it, vi } from "vitest"
 import { prisma } from "@/lib/prisma"
 import { setStudentActive } from "@/lib/actions/student"
@@ -19,12 +20,25 @@ it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgre
             payments: { create: { id: id + "-pay", date: new Date("2025-05-03"), amount: 60, monthPaidFor: date } },
         } })
         await prisma.payment.create({ data: { studentId: owner, date: new Date("2025-06-01"), amount: -10, refundOf: owner + "-pay", monthPaidFor: date } })
+        expect((await deletePayment(owner + "-pay")).error).toBe("Payments with refunds must be retained.")
+        expect((await getRecentPayments()).find(p => p.id === owner + "-pay")?.refunds).toHaveLength(1)
         expect((await setStudentActive(other, false)).success).toBe(false)
         expect((await setStudentActive(owner, false)).success).toBe(true)
         expect((await upsertAttendance(owner, date, "ABSENT")).success).toBe(false)
         expect((await getMonthlyReport(3, 2025)).reportData).toMatchObject([{ present: 1, pending: 50, assigned: 50, received: 0 }])
         expect((await getMonthlyReport(4, 2025)).summary).toMatchObject({ totalReceived: 60, totalAssigned: 0 })
         expect((await getMonthlyReport(5, 2025)).summary.totalReceived).toBe(-10)
+        const settle = () => {
+            const form = new FormData()
+            form.set("studentId", owner)
+            form.set("reference", crypto.randomUUID())
+            form.set("amount", "50")
+            form.set("monthPaidFor", "2025-04-01")
+            return addPayment(form)
+        }
+        const attempts = await Promise.all(Array.from({ length: 6 }, settle))
+        expect(attempts.filter(result => result.success)).toHaveLength(1)
+        expect((await getMonthlyReport(3, 2025)).summary.totalAssigned).toBe(100)
         expect((await setStudentActive(owner, true)).success).toBe(true)
         expect((await upsertAttendance(owner, date, "ABSENT")).success).toBe(true)
     } finally {
@@ -56,6 +70,30 @@ it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgre
         expect((await updateStudent(id, form)).success).toBe(true)
     } finally {
         await prisma.student.deleteMany({ where: { id, teacherId } })
+        await prisma.teacher.delete({ where: { id: teacherId } })
+    }
+})
+
+it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgres:ci_only@localhost:5432/teacherpro_test"].includes(process.env.DATABASE_URL ?? ""))("requires current confirmation before saving a second monthly rate", async () => {
+    const { changeBilling } = await import("@/lib/actions/agreements")
+    const teacherId = "archive-owner"
+    const studentId = "rate-test"
+    await prisma.teacher.create({ data: { id: teacherId, email: "rate@example.invalid", password: "unused" } })
+    try {
+        await prisma.student.create({ data: { id: studentId, teacherId, name: "QA", monthlyFee: 10,
+            agreements: { create: { start: "2099-02-01", kind: "MONTHLY", paise: 10000, classes: 1 } } } })
+        const form = new FormData()
+        for (const [key, value] of Object.entries({ kind: "MONTHLY", start: "2099-02-15", amount: "200", classes: "1" })) form.set(key, value)
+        const submit = () => expect(changeBilling(studentId, form)).rejects.toThrow("NEXT_REDIRECT")
+        await submit()
+        form.set("confirmMonthly", "2099-02-01:10000|2099-02-15:15000")
+        await submit()
+        expect(await prisma.agreement.count({ where: { studentId } })).toBe(1)
+        form.set("confirmMonthly", "2099-02-01:10000|2099-02-15:20000")
+        await submit()
+        expect(await prisma.agreement.count({ where: { studentId } })).toBe(2)
+    } finally {
+        await prisma.student.deleteMany({ where: { id: studentId, teacherId } })
         await prisma.teacher.delete({ where: { id: teacherId } })
     }
 })
