@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import { type Row, review } from "@/lib/import"
+import type { Row } from "@/lib/import"
 import { importRoster } from "@/lib/actions/import"
 import { Button } from "@/components/ui/button"
 
@@ -18,7 +18,7 @@ export function RosterImport({ existing }: { existing: { name: string; phone: st
     const [rows, setRows] = useState<Row[]>([])
     const [error, setError] = useState("")
     const [busy, setBusy] = useState(false)
-    const issues = review(rows, existing)
+    const [issues, setIssues] = useState<string[]>([])
     async function preview(file?: File) {
         setRows([])
         setError("")
@@ -32,7 +32,10 @@ export function RosterImport({ existing }: { existing: { name: string; phone: st
             const [header,...data] = matrix.map(row => row.map(v => String(v ?? "").trim()))
             if (header.join(",").toLowerCase() !== "name,phone,fee,quota,days" || !data.length ||
                 data.length > 200 || data.some(r => r.length !== 5)) throw new Error()
-            setRows(data.map(([name, phone, fee, quota, days]) => ({ name, phone, fee, quota, days: days.toUpperCase() })))
+            const parsed = data.map(([name, phone, fee, quota, days]) => ({ name, phone, fee, quota, days: days.toUpperCase() }))
+            const { review } = await import("@/lib/import")
+            setIssues(review(parsed, existing))
+            setRows(parsed)
         } catch {
             setError("Use the five sample columns, 1–200 rows and a file under 1 MB.")
         } finally { setBusy(false) }
