@@ -1,8 +1,17 @@
 # TeacherPro on Vercel and PostgreSQL
 
-Every push to `main` triggers a production deployment through the existing Vercel integration. CI runs independently. On a trusted same-repository PR targeting main, the repository owner can check **Deploy preview** in the description. Uncheck and recheck after pushing to refresh. Ordinary PR commits do not request deployments once the branch contains this configuration.
+Every push to `main` deploys to production through the existing Vercel integration. Keep **TeacherPro CI** required. Leave **Vercel Preview** optional.
 
-The workflow uses GitHub's built-in token to create a fresh commit with the same files as the selected revision on a reserved `teacherpro-preview-<PR number>` branch. Vercel builds that branch. Look for **Preview request** in GitHub checks. Its Details link shows the last successful preview until the new build finishes. Closing the PR removes the branch. Do not use that prefix for development. No Vercel API token is needed. A preview may access production data while DATABASE_URL is shared. Avoid writes and only preview trusted code.
+## Optional previews
+
+1. In GitHub **Settings → Environments**, create or open `preview`. Enable **Required reviewers**, select the repository owner, leave **Prevent self-review** off for solo development and save the protection rules. No additional secrets are needed.
+2. Give Vercel Preview an isolated database before testing writes. Approve only trusted code. The workflow cannot check whether preview and production share credentials.
+3. On a same-repository PR targeting main, open **Vercel Preview** in Checks or Actions. Choose **Review deployments**, select **preview**, then **Approve and deploy**. Ignore the waiting job to skip a preview. Use **View deployment** after success.
+4. New commits cancel superseded runs and require a fresh review. Drafts, forks and Dependabot PRs do not request previews. If the environment lacks approval rules, the optional job fails before requesting any deployment.
+
+The workflow uses the built-in GitHub token and the existing Vercel integration. It creates an identical tree on a reserved `teacherpro-preview-<PR number>` branch, checks the Vercel status of that exact commit and removes the branch on close. Do not use this prefix for development.
+
+## Build and database
 
 Use Node 24 and run `npm ci` from the repository root. Set `DATABASE_URL` and a separate random `AUTH_SECRET` (generate with `openssl rand -base64 32`) in each environment. Give previews an isolated PostgreSQL database. Use a direct connection for migration commands.
 
