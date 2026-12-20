@@ -67,3 +67,9 @@ For a release that needs an isolated preview, check login, student creation, att
 After merging, check the push workflow and the Vercel production deployment separately. Match the deployment commit to the merged revision on `main`, check that it is Ready and confirm the [production domain](https://teacher-proffesional.vercel.app/) serves the expected release. Check sign-in and reload existing records without changing production data. The README badge reports CI only. No manual promotion is required.
 
 Keep the previous deployment available for rollback and plan database recovery separately.
+
+## Payment index verification (#140)
+
+Confirm the intended database, direct connection and restorable backup before rollout. Check `npx prisma migrate status` and review every pending migration. Schedule the two ordinary index builds in `20261220000000_payment_lookups` for a low-write window because they can block writes. Follow the migration procedure above only after review.
+
+After rollout, repeat `npx prisma migrate status`, then run `node scripts/check-payment-indexes.mjs` with the direct `DATABASE_URL` exported in the shell. This read-only check verifies migration history, index keys and readiness, and prints plan node types for synthetic lookups without retrieving payment rows. A sequential scan can be reasonable for a small table. Record only the checks and plan summaries in the issue. Investigate failures before retrying a migration.

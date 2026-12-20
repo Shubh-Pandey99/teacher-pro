@@ -6,6 +6,7 @@ import { z } from "zod"
 import { getAuthorizedSession, getClientIp, refreshClassViews } from "@/lib/action-utils"
 import { rateLimit } from "@/lib/rate-limit"
 import { prisma } from "@/lib/prisma"
+import { cycleFee } from "@/lib/cycle-fee"
 import { localDay } from "@/lib/session-days"
 
 const label = z.string().trim().min(2).max(80)
@@ -38,32 +39,37 @@ export async function reserve(pageId: string, form: FormData) {
     redirect(path + (result.count ? "?result=booked" : "?result=unavailable"))
 }
 
-export async function manageTrial(operation: "offer" | "remove" | "enrol", lessonId: string, form: FormData) {
+export async function manageTrial(operation: "offer" | "withdraw" | "cancel" | "enrol", lessonId: string,
+    expectedTrialId: string | null, revision: number, form: FormData) {
     const { user } = await getAuthorizedSession()
     const teacherId = user.id
     try {
         await prisma.$transaction(async tx => {
             const lesson = await tx.lesson.findFirstOrThrow({
-                where: { id: lessonId, teacherId }, include: { trial: true },
+                where: { id: lessonId, teacherId, revision }, include: { trial: true },
             })
-            if (operation === "remove") {
-                await tx.trial.deleteMany({ where: { lessonId, converted: false } })
+            // A trial can be booked or replaced while the teacher has this page open.
+            const trial = lesson.trial
+            if ((trial?.id ?? null) !== expectedTrialId || trial?.converted) throw new Error()
+            if (operation === "withdraw" || operation === "cancel") {
+                if (!trial || (operation === "withdraw") !== (trial.learner === null)) throw new Error()
+                await tx.trial.delete({ where: { id: trial.id, converted: false, learner: trial.learner } })
                 return
             }
             if (lesson.state !== "Scheduled") throw new Error()
             if (operation === "offer") {
-                if (lesson.day <= localDay(lesson.zone)) throw new Error()
+                if (trial || lesson.day <= localDay(lesson.zone)) throw new Error()
                 await tx.trial.create({ data: { lessonId } })
                 return
             }
-            const trial = lesson.trial
-            if (!trial?.learner || trial.converted) throw new Error()
+            if (operation !== "enrol" || !trial?.learner) throw new Error()
             const studentId = String(form.get("studentId") ?? "")
             const student = studentId
                 ? await tx.student.findFirstOrThrow({ where: { id: studentId, teacherId, isActive: true } })
                 : await tx.student.create({ data: {
                     teacherId, name: trial.learner,
-                    monthlyFee: z.coerce.number().min(0).max(20000000).multipleOf(0.01).parse(form.get("fee")),
+                    monthlyFee: cycleFee.parse(form.get("fee")),
+                    joiningDate: new Date(localDay()),
                     monthlyQuota: z.coerce.number().int().min(1).max(31).parse(form.get("quota")),
                     schedules: { create: { day: new Date(lesson.day).toUTCString().slice(0,3).toUpperCase() } },
                 } })
