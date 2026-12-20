@@ -67,30 +67,34 @@ export async function getStudent(id: string) {
 
 import { getAuthorizedSession, refreshClassViews, type ActionResponse } from "@/lib/action-utils"
 
+function parseStudent(formData: FormData) {
+    const rawFormData = {
+        name: formData.get("name"),
+        parentName: formData.get("parentName"),
+        phone: formData.get("phone"),
+        monthlyFee: formData.get("monthlyFee"),
+        monthlyQuota: formData.get("monthlyQuota"),
+        joiningDate: formData.get("joiningDate"),
+        scheduleDays: formData.getAll("scheduleDays"),
+    }
+
+    const validatedFields = StudentSchema.safeParse(rawFormData)
+
+    if (!validatedFields.success) {
+        return { success: false as const,
+            validationErrors: validatedFields.error.flatten().fieldErrors as Record<string, string[]>
+        }
+    }
+    return { success: true as const, data: validatedFields.data }
+}
+
 export async function createStudent(formData: FormData): Promise<ActionResponse> {
     try {
         const session = await getAuthorizedSession()
 
-        const rawFormData = {
-            name: formData.get("name"),
-            parentName: formData.get("parentName"),
-            phone: formData.get("phone"),
-            monthlyFee: formData.get("monthlyFee"),
-            monthlyQuota: formData.get("monthlyQuota"),
-            joiningDate: formData.get("joiningDate"),
-            scheduleDays: formData.getAll("scheduleDays"),
-        }
-
-        const validatedFields = StudentSchema.safeParse(rawFormData)
-
-        if (!validatedFields.success) {
-            return {
-                success: false,
-                validationErrors: validatedFields.error.flatten().fieldErrors as Record<string, string[]>
-            }
-        }
-
-        const { scheduleDays, joiningDate, ...data } = validatedFields.data
+        const parsed = parseStudent(formData)
+        if (!parsed.success) return parsed
+        const { scheduleDays, joiningDate, ...data } = parsed.data
 
         await prisma.student.create({
             data: {
@@ -116,26 +120,9 @@ export async function updateStudent(id: string, formData: FormData): Promise<Act
     try {
         const session = await getAuthorizedSession()
 
-        const rawFormData = {
-            name: formData.get("name"),
-            parentName: formData.get("parentName"),
-            phone: formData.get("phone"),
-            monthlyFee: formData.get("monthlyFee"),
-            monthlyQuota: formData.get("monthlyQuota"),
-            joiningDate: formData.get("joiningDate"),
-            scheduleDays: formData.getAll("scheduleDays"),
-        }
-
-        const validatedFields = StudentSchema.safeParse(rawFormData)
-
-        if (!validatedFields.success) {
-            return {
-                success: false,
-                validationErrors: validatedFields.error.flatten().fieldErrors as Record<string, string[]>
-            }
-        }
-
-        const { scheduleDays, joiningDate, ...data } = validatedFields.data
+        const parsed = parseStudent(formData)
+        if (!parsed.success) return parsed
+        const { scheduleDays, joiningDate, ...data } = parsed.data
 
         const { billing } = await capabilities()
         const conflict = await prisma.$transaction(async tx => {
