@@ -1,4 +1,4 @@
-import { reportPeriod } from "@/lib/date-utils"
+import { adjacentPeriod, reportPeriod } from "@/lib/date-utils"
 
 import { getMonthlyReport } from "@/lib/actions/reports"
 import { ReportsView } from "@/components/reports/reports-view"
@@ -17,11 +17,8 @@ export default async function ReportsPage({
 
     const { reportData, summary } = await getMonthlyReport(currentMonth, currentYear)
 
-    // Prev/Next month navigation
-    const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1
-    const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear
-    const nextMonth = currentMonth === 11 ? 0 : currentMonth + 1
-    const nextYear = currentMonth === 11 ? currentYear + 1 : currentYear
+    const previous = adjacentPeriod(currentMonth, currentYear, -1)
+    const next = adjacentPeriod(currentMonth, currentYear, 1)
 
     return (
         <div className="space-y-6 pb-24 max-w-7xl mx-auto">
@@ -37,23 +34,23 @@ export default async function ReportsPage({
 
                 {/* Month Navigator */}
                 <div className="flex items-center gap-1 rounded-2xl p-1 border border-border bg-card shadow-sm">
-                    <Link
+                    {previous && <Link
                         aria-label="Previous month"
-                        href={`/reports?month=${prevMonth}&year=${prevYear}`}
+                        href={`/reports${previous}`}
                         className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all"
                     >
                         <ChevronLeft className="h-4 w-4" />
-                    </Link>
+                    </Link>}
                     <span className="px-4 text-sm font-medium text-foreground min-w-[130px] text-center">
                         {format(new Date(currentYear, currentMonth, 1), "MMMM yyyy")}
                     </span>
-                    <Link
+                    {next && <Link
                         aria-label="Next month"
-                        href={`/reports?month=${nextMonth}&year=${nextYear}`}
+                        href={`/reports${next}`}
                         className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-white/5 transition-all"
                     >
                         <ChevronRight className="h-4 w-4" />
-                    </Link>
+                    </Link>}
                 </div>
             </div>
 
