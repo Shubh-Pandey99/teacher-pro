@@ -8,12 +8,13 @@ import { capabilities, balanceFields, billingRelations, paymentFields } from "@/
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/auth"
 import { z } from "zod"
+import { positiveAmount } from "@/lib/cycle-fee"
 import { getAuthorizedSession, refreshClassViews, type ActionResponse } from "@/lib/action-utils"
 
 const PaymentSchema = z.object({
     studentId: z.string(),
-    amount: z.coerce.number().min(0.01).max(20000000).multipleOf(0.01),
-    monthPaidFor: z.iso.date().refine(value => value.endsWith("-01")),
+    amount: positiveAmount,
+    monthPaidFor: z.iso.date().refine(value => value >= "1000-01-01" && value.endsWith("-01")),
     notes: z.string().nullish(),
 })
 

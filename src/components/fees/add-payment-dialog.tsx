@@ -21,6 +21,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { addPayment } from "@/lib/actions/fees"
+import { decimalAmount, MAX_CYCLE_FEE } from "@/lib/amount-format"
 import { toast } from "sonner"
 import { Plus, Loader2 } from "lucide-react"
 
@@ -38,8 +39,8 @@ export function AddPaymentDialog({ students, initialMonth, bankReferences }: { b
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
-        if (Number(amount) <= 0) {
-            toast.error("Please enter a valid amount")
+        if (!decimalAmount.test(amount) || Number(amount) <= 0) {
+            toast.error("Enter a positive amount with up to two decimal places")
             return
         }
         startTransition(async () => {
@@ -100,9 +101,9 @@ export function AddPaymentDialog({ students, initialMonth, bankReferences }: { b
                 <form onSubmit={handleSubmit} className="space-y-4 pt-2">
                     {/* Student */}
                     <div className="space-y-1.5">
-                        <Label className="text-sm font-semibold text-foreground/80">Student</Label>
+                        <Label htmlFor="payment-student" className="text-sm font-semibold text-foreground/80">Student</Label>
                         <Select onValueChange={handleStudentChange} value={selectedStudent}>
-                            <SelectTrigger className="h-11 rounded-xl border bg-card focus-visible:ring-2 focus-visible:ring-ring/40">
+                            <SelectTrigger id="payment-student" className="h-11 rounded-xl border bg-card focus-visible:ring-2 focus-visible:ring-ring/40">
                                 <SelectValue placeholder="Select student..." />
                             </SelectTrigger>
                             <SelectContent>
@@ -117,9 +118,9 @@ export function AddPaymentDialog({ students, initialMonth, bankReferences }: { b
 
                     {/* Month */}
                     <div className="space-y-1.5">
-                        <Label className="text-sm font-semibold text-foreground/80">For Month</Label>
-                        <Input
-                            type="month"
+                        <Label htmlFor="payment-month" className="text-sm font-semibold text-foreground/80">For Month</Label>
+                        <Input id="payment-month"
+                            type="month" min="1000-01" max="9999-12"
                             value={month}
                             onChange={(e) => setMonth(e.target.value)}
                             required
@@ -132,9 +133,9 @@ export function AddPaymentDialog({ students, initialMonth, bankReferences }: { b
                     </label>}
                     {/* Amount */}
                     <div className="space-y-1.5">
-                        <Label className="text-sm font-semibold text-foreground/80">Amount (₹)</Label>
-                        <Input
-                            type="number" step="0.01" min="0.01" max={selectedInfo?.settlementLimit}
+                        <Label htmlFor="payment-amount" className="text-sm font-semibold text-foreground/80">Amount (₹)</Label>
+                        <Input id="payment-amount"
+                            type="number" step="0.01" min="0.01" max={Math.min(selectedInfo?.settlementLimit ?? MAX_CYCLE_FEE, MAX_CYCLE_FEE)}
                             value={amount}
                             onChange={(e) => setAmount(e.target.value)}
                             required
@@ -155,8 +156,8 @@ export function AddPaymentDialog({ students, initialMonth, bankReferences }: { b
 
                     {/* Notes */}
                     <div className="space-y-1.5">
-                        <Label className="text-sm font-semibold text-foreground/80">Notes <span className="text-muted-foreground font-normal">(optional)</span></Label>
-                        <Input
+                        <Label htmlFor="payment-notes" className="text-sm font-semibold text-foreground/80">Notes <span className="text-muted-foreground font-normal">(optional)</span></Label>
+                        <Input id="payment-notes"
                             value={notes}
                             onChange={(e) => setNotes(e.target.value)}
                             placeholder="Cash, UPI, etc."
