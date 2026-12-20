@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import { ledger, periodPayments } from "@/lib/billing"
-import { capabilities, billingRelations, paymentFields } from "@/lib/session-schema"
+import { capabilities, balanceFields, billingRelations, paymentFields } from "@/lib/session-schema"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/auth"
 import { z } from "zod"
@@ -25,8 +25,8 @@ export async function getFeeStatus(month: number, year: number) {
 
         const studentsWithData = await prisma.student.findMany({
             where: { teacherId: session.user.id },
-            include: {
-                ...await billingRelations(),
+            select: {
+                ...await balanceFields(),
                 attendance: { where: { status: "PRESENT" }, select: { date: true, status: true } }
             },
             orderBy: { name: "asc" },
@@ -37,7 +37,7 @@ export async function getFeeStatus(month: number, year: number) {
             const { assigned, received } = periodPayments(student.payments, month, year)
 
             return {
-                ...student,
+                id: student.id, isActive: student.isActive,
                 name: student.isActive ? student.name : student.name + " (archived)",
                 monthlyFee: active.paise / 100,
                 totalPaid: Number(totalPaid),

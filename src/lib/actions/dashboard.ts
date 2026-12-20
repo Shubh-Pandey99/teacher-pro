@@ -3,7 +3,7 @@
 
 import { consecutiveAbsences } from "@/lib/absence"
 import { ledger } from "@/lib/billing"
-import { capabilities, billingRelations } from "@/lib/session-schema"
+import { capabilities, balanceFields } from "@/lib/session-schema"
 import { prisma } from "@/lib/prisma"
 import { localDay } from "@/lib/session-days"
 import { auth } from "@/auth"
@@ -22,10 +22,7 @@ export async function getDashboardStats() {
         const dayName = today.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' }).toUpperCase().substring(0, 3) // MON, TUE
 
         // 1. Total Students & Today's Scheduled
-        const [totalStudents, scheduledTodayCount, lessons] = await Promise.all([
-            prisma.student.count({
-                where: { teacherId: session.user.id, isActive: true },
-            }),
+        const [scheduledTodayCount, lessons] = await Promise.all([
             prisma.student.count({
                 where: {
                     teacherId: session.user.id,
@@ -41,21 +38,22 @@ export async function getDashboardStats() {
             }) : []
         ])
 
-        // 2. Today's Attendance count
-        const presentToday = await prisma.attendance.count({
-            where: {
-                student: { teacherId: session.user.id, isActive: true },
-                date: { gte: today, lt: tomorrow },
-                status: "PRESENT",
-            },
-        })
-
-        // 3. Pending Fees & Student Progress
+        // Reuse all-time present marks for balances, today's roll and recent alerts.
+        const twoWeeksAgo = new Date(today)
+        twoWeeksAgo.setUTCDate(today.getUTCDate() - 14)
+        let presentToday = 0
+        const absentAlerts = []
         const allStudentsWithData = await prisma.student.findMany({
             where: { teacherId: session.user.id },
-            include: {
-                ...await billingRelations(),
-                attendance: { where: { status: "PRESENT" }, select: { date: true, status: true } }
+            select: {
+                ...await balanceFields(),
+                attendance: {
+                    where: { OR: [
+                        { status: "PRESENT" },
+                        { status: "ABSENT", date: { gte: twoWeeksAgo, lt: tomorrow } },
+                    ] },
+                    select: { date: true, status: true },
+                }
             },
             orderBy: { name: "asc" }
         })
@@ -77,6 +75,10 @@ export async function getDashboardStats() {
             }
 
             if (!student.isActive) continue
+            const recent = student.attendance.filter(mark => mark.date >= twoWeeksAgo && mark.date < tomorrow)
+            presentToday += recent.filter(mark => mark.date >= today && mark.status === "PRESENT").length
+            const count = consecutiveAbsences(recent)
+            if (count >= 3) absentAlerts.push({ name: student.name, count })
             studentProgress.push({
                 id: student.id,
                 name: student.isActive ? student.name : student.name + " (archived)",
@@ -85,37 +87,8 @@ export async function getDashboardStats() {
             })
         }
 
-        // 4. Consecutive Absences (Alert)
-        const twoWeeksAgo = new Date(today)
-        twoWeeksAgo.setUTCDate(twoWeeksAgo.getUTCDate() - 14)
-
-        const recordsForAlerts = await prisma.attendance.findMany({
-            where: {
-                student: { teacherId: session.user.id, isActive: true },
-                date: { gte: twoWeeksAgo, lt: tomorrow },
-                status: { in: ["PRESENT", "ABSENT"] },
-            },
-            select: { studentId: true, status: true, date: true }
-        })
-
-        const alertsGrouped = new Map<string, typeof recordsForAlerts>()
-        for (const mark of recordsForAlerts) {
-            const marks = alertsGrouped.get(mark.studentId) ?? []
-            marks.push(mark)
-            alertsGrouped.set(mark.studentId, marks)
-        }
-
-        const absentAlerts = []
-        for (const [studentId, marks] of alertsGrouped) {
-            const consecutiveAbsents = consecutiveAbsences(marks)
-            if (consecutiveAbsents >= 3) {
-                const s = allStudentsWithData.find(s => s.id === studentId)
-                if (s) absentAlerts.push({ name: s.name, count: consecutiveAbsents })
-            }
-        }
-
         return {
-            totalStudents: Number(totalStudents),
+            totalStudents: studentProgress.length,
             presentToday: Number(presentToday),
             scheduledTodayCount: scheduledTodayCount + lessons.reduce((sum, l) => sum + l.group._count.enrolments, 0),
             totalPendingAmount: Number(totalPendingAmount.toFixed(2)),

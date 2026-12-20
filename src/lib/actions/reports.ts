@@ -2,7 +2,7 @@
 "use server"
 
 import { ledger, periodPayments } from "@/lib/billing"
-import { billingRelations } from "@/lib/session-schema"
+import { balanceFields } from "@/lib/session-schema"
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/auth"
 
@@ -17,9 +17,15 @@ export async function getMonthlyReport(month: number, year: number) {
 
         const allStudentsWithData = await prisma.student.findMany({
             where: { teacherId: session.user.id },
-            include: {
-                attendance: { select: { date: true, status: true } },
-                ...await billingRelations()
+            select: {
+                attendance: {
+                    where: { OR: [
+                        { status: "PRESENT" },
+                        { status: "ABSENT", date: { gte: startOfMonth, lt: nextMonth } },
+                    ] },
+                    select: { date: true, status: true },
+                },
+                ...await balanceFields()
             },
             orderBy: { name: "asc" },
         })

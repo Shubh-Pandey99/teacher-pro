@@ -44,3 +44,15 @@ export async function billingRelations() {
         payments: { select: await paymentFields() },
     }
 }
+
+// Summary screens need the ledger, but never payment notes or bank references.
+export async function balanceFields() {
+    const { billing } = await capabilities()
+    return {
+        id: true, name: true, isActive: true, monthlyFee: true, monthlyQuota: true,
+        agreements: billing,
+        payments: { select: {
+            id: true, amount: true, amountPaise: billing, refundOf: billing, date: true, monthPaidFor: true,
+        } },
+    } as const
+}
