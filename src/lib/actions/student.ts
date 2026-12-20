@@ -75,7 +75,7 @@ function parseStudent(formData: FormData) {
         monthlyFee: formData.get("monthlyFee"),
         monthlyQuota: formData.get("monthlyQuota"),
         joiningDate: formData.get("joiningDate"),
-        scheduleDays: formData.getAll("scheduleDays"),
+        scheduleDays: [...new Set(formData.getAll("scheduleDays"))],
     }
 
     const validatedFields = StudentSchema.safeParse(rawFormData)

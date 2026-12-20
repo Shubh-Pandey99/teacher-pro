@@ -18,18 +18,6 @@ export function StudentListHeader({ groups }: { groups?: { id: string; name: str
     const searchParams = useSearchParams()
     const [, startTransition] = useTransition()
 
-    const handleSearch = (term: string) => {
-        const params = new URLSearchParams(searchParams)
-        if (term) {
-            params.set("q", term)
-        } else {
-            params.delete("q")
-        }
-        startTransition(() => {
-            router.replace(`/students?${params.toString()}`)
-        })
-    }
-
     const updateFilter = (key: string, value: string) => {
         const params = new URLSearchParams(searchParams)
         if (value) params.set(key, value)
@@ -57,7 +45,7 @@ export function StudentListHeader({ groups }: { groups?: { id: string; name: str
                     aria-label="Search students" placeholder="Search students..."
                     className="w-full h-11 pl-10 pr-4 rounded-xl text-sm font-medium placeholder:text-muted-foreground outline-none transition-all duration-200 border bg-card focus-visible:ring-2 focus-visible:ring-ring/40"
                     defaultValue={searchParams.get("q")?.toString()}
-                    onChange={(e) => handleSearch(e.target.value)}
+                    onChange={(e) => updateFilter("q", e.target.value)}
                 />
             </div>
 
@@ -73,7 +61,7 @@ export function StudentListHeader({ groups }: { groups?: { id: string; name: str
                 <DropdownMenuContent align="end">
                     <DropdownMenuRadioGroup value={searchParams.get("sort") || "name"} onValueChange={value => updateFilter("sort", value)}>
                         <DropdownMenuRadioItem value="name">Name (A-Z)</DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="recent">Recent Activity</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="recent">Joining date (newest first)</DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
             </DropdownMenu>

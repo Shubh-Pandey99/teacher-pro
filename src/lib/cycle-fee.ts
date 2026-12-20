@@ -2,8 +2,12 @@ import { z } from "zod"
 
 export const MAX_CYCLE_FEE = 20_000_000
 
-// Cleared number inputs submit an empty string. Only an explicit zero is free.
+// Keep the import cell as text until the preview has been confirmed.
+export const cycleFeeText = z.string().trim()
+    .regex(/^\d{1,8}(?:\.\d{1,2})?$/, "Enter a fee with up to two decimal places, or 0 for a free cycle.")
+    .refine(value => Number(value) <= MAX_CYCLE_FEE, "Fee cannot exceed ₹20,000,000.")
+
 export const cycleFee = z.union([
-    z.number(),
-    z.string().trim().min(1, "Enter a fee or 0 for a free cycle."),
-]).transform(Number).pipe(z.number().min(0).max(MAX_CYCLE_FEE).multipleOf(0.01))
+    z.number().min(0).max(MAX_CYCLE_FEE).multipleOf(0.01),
+    cycleFeeText.transform(Number),
+])
