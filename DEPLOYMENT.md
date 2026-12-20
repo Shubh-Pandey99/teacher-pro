@@ -1,6 +1,6 @@
 # TeacherPro on Vercel and PostgreSQL
 
-Every push to `main` deploys to production through the existing Vercel integration. In the branch rule for `main`, require **TeacherPro CI** and the commit status **Preview Validation** from GitHub Actions. Leave the **Vercel Preview** job and Vercel's own status optional. Enable the new requirement after the workflow has run and existing PRs have picked up this change.
+Every push to `main` triggers a production deployment through the existing Vercel integration. Branch protection requires **TeacherPro CI** and **Preview Validation**. The **Vercel Preview** job and Vercel’s own status are optional. Opening a normal PR leaves its preview waiting for approval.
 
 ## Conditional merge check
 
@@ -54,10 +54,16 @@ Run `npx prisma migrate deploy` and then `npx prisma migrate status`. Create the
    npx prisma migrate status
    ```
 
-Check login, student creation, attendance and payment entry on a preview with sample data before promoting. Keep the previous deployment available for rollback and plan database recovery separately.
-
 ## Session migration
 
 The sessions migration changes attendance uniqueness. Pause attendance writes while switching builds. Verify the baseline and backup on a separate database first. Compare attendance totals by status and student, paid totals and outstanding balances before and after the upgrade. Every pre-existing mark should have the session key `daily`. The new app expects the Lesson table and the new key.
 
 After session writes begin, the previous app cannot distinguish multiple lessons per date. Keep writes paused for recovery. Prefer a forward fix or restore a verified snapshot to a separate database and reconcile later writes before switching traffic. Never collapse distinct marks into one day to recreate the old index.
+
+## Production checks
+
+For a release that needs an isolated preview, check login, student creation, attendance and payment entry with sample data before merging. For local checks, follow the [disposable database instructions](README.md#full-database-tests).
+
+After merging, check the push workflow and the Vercel production deployment separately. Match the deployment commit to the merged revision on `main`, check that it is Ready and confirm the [production domain](https://teacher-proffesional.vercel.app/) serves the expected release. Check sign-in and reload existing records without changing production data. The README badge reports CI only. No manual promotion is required.
+
+Keep the previous deployment available for rollback and plan database recovery separately.
