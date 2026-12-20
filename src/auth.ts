@@ -10,7 +10,7 @@ import { authConfig } from "./auth.config"
 
 const login = z.object({ email: z.string().trim().email(), password: z.string().min(1) })
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, auth } = NextAuth({
     ...authConfig,
     secret: env.AUTH_SECRET,
     providers: [
