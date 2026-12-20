@@ -1,3 +1,4 @@
+import { PlanFields } from "./plan-fields"
 import { capabilities, paymentFields } from "@/lib/session-schema"
 import { getAuthorizedSession } from "@/lib/action-utils"
 import { changeBilling } from "@/lib/actions/agreements"
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input"
 const messages: Record<string,string> = {
     invalid: "Check the fields and ensure there is only one plan per date.",
     history: "Choose today or later, after the last attended class and on or after joining.",
+    confirm: "Review the monthly rates and confirm the full charges before saving.",
     excess: "Refund exceeds the unrefunded amount.",
     saved: "Account updated.",
 }
@@ -47,11 +49,7 @@ export async function Balance({ id, result }: { id: string; result?: string }) {
         {billing && account.isActive && <details><summary className="cursor-pointer">Add a dated plan</summary>
             <p className="my-3">A new plan starts a fresh cycle. Monthly charges apply once per month with attendance. Session charges apply per present mark. A package starts with its first attended class. Saved dates are final.</p>
             <form action={action} className="grid gap-3 sm:grid-cols-2">
-                <label>Effective date<Input required name="start" type="date" min={localDay()} /></label>
-                <label>Plan<select name="kind" className="block h-10 w-full rounded-md border bg-card">
-                    <option value="PACKAGE">Package</option><option value="SESSION">Per session</option><option value="MONTHLY">Monthly</option>
-                </select></label>
-                <label>Price (₹)<Input name="amount" type="number" step="0.01" min="0.01" required /></label>
+                <PlanFields today={localDay()} rates={account.agreements.map(({ start, kind, paise }) => ({ start, kind, paise }))} />
                 <label>Classes per package only<Input name="classes" type="number" defaultValue={account.monthlyQuota} min={1} max={365} required /></label>
                 <Button>Save plan</Button>
             </form>

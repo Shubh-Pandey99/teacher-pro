@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation"
 import { z } from "zod"
 import { getAuthorizedSession, refreshClassViews } from "@/lib/action-utils"
+import { monthlyConfirmation } from "@/lib/monthly-confirm"
 import { minor } from "@/lib/billing"
 import { prisma } from "@/lib/prisma"
 import { day, localDay } from "@/lib/session-days"
@@ -41,6 +42,11 @@ export async function changeBilling(studentId: string, form: FormData) {
                 if (start < localDay() || start < student.joiningDate.toISOString().slice(0,10) ||
                     await tx.attendance.count({ where: { studentId, status: "PRESENT", date: { gte: new Date(start) } } }))
                     return "history"
+                if (kind === "MONTHLY") {
+                    const rates = await tx.agreement.findMany({ where: { studentId } })
+                    const warning = monthlyConfirmation(rates, { start, kind, paise: amount })
+                    if (warning && values.confirmMonthly !== warning.key) return "confirm"
+                }
                 await tx.agreement.create({ data: {
                     studentId, kind, start, paise: amount, classes: kind === "PACKAGE" ? classes : 1,
                 } })
