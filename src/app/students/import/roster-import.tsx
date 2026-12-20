@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { type Row, review } from "@/lib/import"
 import { importRoster } from "@/lib/actions/import"
@@ -13,6 +14,7 @@ Sample Four,,600,4,FRI
 `
 
 export function RosterImport({ existing }: { existing: { name: string; phone: string | null }[] }) {
+    const router = useRouter()
     const [rows, setRows] = useState<Row[]>([])
     const [error, setError] = useState("")
     const [busy, setBusy] = useState(false)
@@ -58,9 +60,13 @@ export function RosterImport({ existing }: { existing: { name: string; phone: st
             try {
                 const message = await importRoster(rows)
                 if (message) setError(message)
-                else location.assign("/students")
+                else {
+                    router.push("/students")
+                    router.refresh()
+                }
             } catch { setError("Connection lost. Check the roster before retrying.") }
             finally { setBusy(false) }
         }}>Import {rows.length} students</Button>}
     </section>
 }
+
