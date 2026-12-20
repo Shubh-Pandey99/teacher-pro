@@ -1,62 +1,103 @@
-name: PR preview
+name: Vercel Preview
 on:
   pull_request:
     branches: [main]
-    types: [edited, closed]
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, closed]
 
-permissions:
-  contents: write
-  pull-requests: read
-  statuses: write
+permissions: {}
 
 concurrency:
   group: teacherpro-preview-${{ github.event.number }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   preview:
+    name: Vercel Preview
     if: >-
+      github.event.action != 'closed' && !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action == 'closed' || github.actor == github.repository_owner)
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    environment:
+      name: preview
+      url: https://teacherpro-git-teacherpro-preview-${{ github.event.number }}-shubh-pandey99s-projects.vercel.app
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: read
+      statuses: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 10
     steps:
-      - name: Request preview from the PR checkbox
+      - name: Verify approval and PR revision
         env:
           GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          number=$(jq -r '.number' "$GITHUB_EVENT_PATH")
-          [[ "$number" =~ ^[0-9]+$ ]]
-          branch="teacherpro-preview-$number"
           api="repos/$GITHUB_REPOSITORY"
-          ref="$api/git/refs/heads/$branch"
-          if jq -e '.action == "closed"' "$GITHUB_EVENT_PATH" >/dev/null; then
-            if gh api "$api/git/ref/heads/$branch" >/dev/null 2>&1; then
-              gh api --method DELETE "$ref"
-            fi
-            exit 0
+          # GitHub can auto-create an environment without protection rules.
+          if ! gh api "$api/actions/runs/$GITHUB_RUN_ID/approvals" |
+            jq -e 'any(.[]; .state == "approved" and any(.environments[]; .name == "preview"))' >/dev/null; then
+            echo "::error::No preview approval found. Configure Required reviewers under Settings > Environments > preview."
+            exit 1
           fi
-          # Handle only an unchecked-to-checked transition, including GitHub's CRLF edits.
-          jq -e '
-            def checked: (. // "" | split("\n") | any(test("^- \\[[xX]\\] Deploy preview\\s*$")));
-            (.changes | has("body")) and (.changes.body.from | checked | not) and
-            (.pull_request.body | checked)
-          ' "$GITHUB_EVENT_PATH" >/dev/null || exit 0
-          sha=$(jq -r '.pull_request.head.sha' "$GITHUB_EVENT_PATH")
-          current=$(gh api "$api/pulls/$number" --jq 'select(.state == "open") | .head.sha')
-          [[ "$sha" == "$current" ]] || { echo "PR changed. Toggle again to deploy the new revision."; exit 1; }
+          current=$(gh api "$api/pulls/$PR" --jq 'select(.state == "open" and .draft == false) | .head.sha')
+          [[ "$current" == "$SHA" ]] || { echo "::error::The PR changed. Approve the latest run."; exit 1; }
 
-          # Vercel can skip a SHA already seen on a non-deploying branch.
-          # Create a fresh commit with the exact PR tree on the preview ref only.
-          tree=$(gh api "$api/git/commits/$sha" --jq .tree.sha)
-          preview=$(gh api --method POST "$api/git/commits" -f tree="$tree" -f "parents[]=$sha" \
-            -f message="Preview PR #$number at $sha (run $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT)" --jq .sha)
+      - name: Request the approved preview
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          branch="teacherpro-preview-$PR"
+          # A previously seen SHA can be skipped by Vercel. Preserve its exact tree.
+          tree=$(gh api "$api/git/commits/$SHA" --jq .tree.sha)
+          preview=$(gh api --method POST "$api/git/commits" -f tree="$tree" -f "parents[]=$SHA" \
+            -f message="Preview PR #$PR at $SHA (run $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT)" --jq .sha)
           if ! gh api "$api/git/ref/heads/$branch" >/dev/null 2>&1; then
-            gh api --method POST "$api/git/refs" -f ref="refs/heads/$branch" -f sha="$sha" --silent
+            gh api --method POST "$api/git/refs" -f ref="refs/heads/$branch" -f sha="$SHA" --silent
           fi
-          gh api --method PATCH "$ref" -f sha="$preview" -F force=true --silent
-          url="https://teacherpro-git-$branch-shubh-pandey99s-projects.vercel.app"
-          echo "[Preview URL]($url) · [Deployment status]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$preview/checks)" >> "$GITHUB_STEP_SUMMARY"
-          gh api --method POST "$api/statuses/$sha" -f context="Preview request" -f state=success \
-            -f description="Requested. Link updates when the Vercel build finishes." -f target_url="$url" --silent
+          gh api --method PATCH "$api/git/refs/heads/$branch" -f sha="$preview" -F force=true --silent
+          echo "sha=$preview" >> "$GITHUB_OUTPUT"
+
+      - name: Confirm Vercel built this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ steps.request.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..48}; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PREVIEW/status" \
+              --jq '[.statuses[] | select(.context == "Vercel")][0].state // "pending"')
+            case "$state" in
+              success) exit 0 ;;
+              error|failure) echo "::error::Vercel reported $state for $PREVIEW"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::No final Vercel status for $PREVIEW within eight minutes."
+          exit 1
+
+  cleanup:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Remove the reserved preview branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/git"
+          branch="teacherpro-preview-$PR"
+          if gh api "$api/ref/heads/$branch" >/dev/null 2>&1; then
+            gh api --method DELETE "$api/refs/heads/$branch"
+          fi
