@@ -1,5 +1,5 @@
 import { capabilities } from "@/lib/session-schema"
-import { reportPeriod } from "@/lib/date-utils"
+import { adjacentPeriod, reportPeriod } from "@/lib/date-utils"
 
 import Link from "next/link"
 import { Metric } from "@/components/metric"
@@ -42,13 +42,12 @@ export default async function FeesPage({
         )
     }
 
-    function monthLink(offset: number) {
-        const date = new Date(currentYear, currentMonth + offset, 1)
-        const year = date.getFullYear()
-        if (year < 1000 || year > 9999) return null
+    function monthLink(offset: -1 | 1) {
+        const period = adjacentPeriod(currentMonth, currentYear, offset)
+        if (!period) return null
         const Icon = offset < 0 ? ChevronLeft : ChevronRight
         return (
-            <Link href={`/fees?month=${date.getMonth()}&year=${year}`}
+            <Link href={`/fees${period}`}
                 aria-label={offset < 0 ? "Previous month" : "Next month"}
                 className="grid size-11 place-items-center rounded-lg hover:bg-muted">
                 <Icon size={18} />

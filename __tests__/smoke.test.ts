@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { reportPeriod } from "@/lib/date-utils"
+import { adjacentPeriod, reportPeriod } from "@/lib/date-utils"
 import { attendanceRate, csvName } from "@/lib/report-utils"
 
 describe("Reports and fees", () => {
@@ -26,4 +26,13 @@ it("uses the Indian calendar at midnight even while UTC is in December", () => {
     expect(reportPeriod(undefined, undefined, before)).toEqual({ currentMonth: 11, currentYear: 2026 })
     expect(reportPeriod(undefined, undefined, after)).toEqual({ currentMonth: 0, currentYear: 2027 })
     expect(reportPeriod("10", "2025", after)).toEqual({ currentMonth: 10, currentYear: 2025 })
+})
+
+it("only links to months the report parser accepts", () => {
+    expect(adjacentPeriod(0, 1000, -1)).toBeNull()
+    expect(adjacentPeriod(11, 9999, 1)).toBeNull()
+    expect(adjacentPeriod(0, 2026, -1)).toBe("?month=11&year=2025")
+    expect(adjacentPeriod(11, 2025, 1)).toBe("?month=0&year=2026")
+    expect(adjacentPeriod(1, 1000, -1)).toBe("?month=0&year=1000")
+    expect(adjacentPeriod(10, 9999, 1)).toBe("?month=11&year=9999")
 })
