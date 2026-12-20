@@ -1,12 +1,13 @@
 name: PR preview
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [edited, closed]
 
 permissions:
   contents: write
   pull-requests: read
+  statuses: write
 
 concurrency:
   group: teacherpro-preview-${{ github.event.number }}
@@ -14,17 +15,13 @@ concurrency:
 
 jobs:
   preview:
-    # Only use the base workflow. Never check out or execute PR code here.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action == 'closed' ||
-        (github.actor == github.repository_owner &&
-         contains(github.event.pull_request.body, '- [x] Deploy preview') &&
-         !contains(github.event.changes.body.from, '- [x] Deploy preview')))
+      (github.event.action == 'closed' || github.actor == github.repository_owner)
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
-      - name: Point the preview branch at the selected commit
+      - name: Request preview from the PR checkbox
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -40,7 +37,7 @@ jobs:
             fi
             exit 0
           fi
-          # A title edit, quoted text or a checked box left over from an earlier push is not a request.
+          # Handle only an unchecked-to-checked transition, including GitHub's CRLF edits.
           jq -e '
             def checked: (. // "" | split("\n") | any(test("^- \\[[xX]\\] Deploy preview\\s*$")));
             (.changes | has("body")) and (.changes.body.from | checked | not) and
@@ -49,9 +46,17 @@ jobs:
           sha=$(jq -r '.pull_request.head.sha' "$GITHUB_EVENT_PATH")
           current=$(gh api "$api/pulls/$number" --jq 'select(.state == "open") | .head.sha')
           [[ "$sha" == "$current" ]] || { echo "PR changed. Toggle again to deploy the new revision."; exit 1; }
-          if gh api "$api/git/ref/heads/$branch" >/dev/null 2>&1; then
-            gh api --method PATCH "$ref" -f sha="$sha" -F force=true --silent
-          else
+
+          # Vercel can skip a SHA already seen on a non-deploying branch.
+          # Create a fresh commit with the exact PR tree on the preview ref only.
+          tree=$(gh api "$api/git/commits/$sha" --jq .tree.sha)
+          preview=$(gh api --method POST "$api/git/commits" -f tree="$tree" -f "parents[]=$sha" \
+            -f message="Preview PR #$number at $sha (run $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT)" --jq .sha)
+          if ! gh api "$api/git/ref/heads/$branch" >/dev/null 2>&1; then
             gh api --method POST "$api/git/refs" -f ref="refs/heads/$branch" -f sha="$sha" --silent
           fi
-          echo "Preview requested for $sha on $branch. See the Vercel commit status." >> "$GITHUB_STEP_SUMMARY"
+          gh api --method PATCH "$ref" -f sha="$preview" -F force=true --silent
+          url="https://teacherpro-git-$branch-shubh-pandey99s-projects.vercel.app"
+          echo "[Preview URL]($url) · [Deployment status]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$preview/checks)" >> "$GITHUB_STEP_SUMMARY"
+          gh api --method POST "$api/statuses/$sha" -f context="Preview request" -f state=success \
+            -f description="Requested. Link updates when the Vercel build finishes." -f target_url="$url" --silent

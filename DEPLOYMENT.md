@@ -2,7 +2,7 @@
 
 Every push to `main` triggers a production deployment through the existing Vercel integration. CI runs independently. On a trusted same-repository PR targeting main, the repository owner can check **Deploy preview** in the description. Uncheck and recheck after pushing to refresh. Ordinary PR commits do not request deployments once the branch contains this configuration.
 
-The workflow uses GitHub's built-in token to point a reserved `teacherpro-preview-<PR number>` branch at the selected commit. Vercel builds that branch. Closing the PR removes the branch. Do not use that prefix for development. No Vercel API token is needed. A preview may access production data while DATABASE_URL is shared. Avoid writes and only preview trusted code.
+The workflow uses GitHub's built-in token to create a fresh commit with the same files as the selected revision on a reserved `teacherpro-preview-<PR number>` branch. Vercel builds that branch. Look for **Preview request** in GitHub checks. Its Details link shows the last successful preview until the new build finishes. Closing the PR removes the branch. Do not use that prefix for development. No Vercel API token is needed. A preview may access production data while DATABASE_URL is shared. Avoid writes and only preview trusted code.
 
 Use Node 24 and run `npm ci` from the repository root. Set `DATABASE_URL` and a separate random `AUTH_SECRET` (generate with `openssl rand -base64 32`) in each environment. Give previews an isolated PostgreSQL database. Use a direct connection for migration commands.
 
