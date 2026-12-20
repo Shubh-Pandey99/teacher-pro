@@ -1,3 +1,4 @@
+import { day } from "./session-days"
 import { getSession, signOut } from "next-auth/react"
 
 export const rollPrefix = (owner: string) => "teacherpro:roll:" + owner + ":"
@@ -39,9 +40,9 @@ export async function signOutWithRolls() {
     return true
 }
 
-export function storeRoll(owner: string, form: FormData) {
+export function storeRoll(owner: string, form: FormData, classDate?: string) {
     const key = rollPrefix(owner) + form.get("id")
-    const raw = JSON.stringify(Object.fromEntries(form))
+    const raw = JSON.stringify({ ...Object.fromEntries(form), classDate })
     const previous = localStorage.getItem(key)
     if (previous && previous !== raw) {
         if (JSON.parse(previous).revision !== form.get("revision")) return false
@@ -61,10 +62,12 @@ export function removeUnchangedRoll(key: string, raw: string) {
 // Local storage can be damaged or stale. Never replay arbitrary lesson commands.
 export function readQueuedRoll(owner: string, key: string, raw: string) {
     try {
-        const { id, revision, operation, ...marks } = JSON.parse(raw)
+        const { id, revision, operation, classDate, ...marks } = JSON.parse(raw)
         if (typeof id !== "string" || !id || key !== rollPrefix(owner) + id ||
             operation !== "Save roll" || typeof revision !== "string" || !/^\d+$/.test(revision)) return null
 
+        // Older queues have no date. This hint is only for display and navigation.
+        const date = day.optional().parse(classDate)
         const entries = Object.entries(marks)
         if (!entries.length) return null
         const form = new FormData()
@@ -81,7 +84,7 @@ export function readQueuedRoll(owner: string, key: string, raw: string) {
             form.set(field, mark)
         }
         const summary = `${present} present · ${absent} absent · ${entries.length - present - absent} unmarked`
-        return { form, summary }
+        return { form, summary, date }
     } catch {
         return null
     }

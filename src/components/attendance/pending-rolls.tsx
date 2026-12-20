@@ -7,8 +7,8 @@ import { pendingKeys, removeUnchangedRoll, readQueuedRoll, storeRoll, rollPrefix
 
 const change = "roll-queued"
 
-export function queueRoll(owner: string, form: FormData) {
-    if (!storeRoll(owner, form)) return false
+export function queueRoll(owner: string, form: FormData, classDate?: string) {
+    if (!storeRoll(owner, form, classDate)) return false
     window.dispatchEvent(new Event(change))
     return true
 }
@@ -32,7 +32,7 @@ export function PendingRolls({ owner }: { owner: string }) {
             window.removeEventListener("storage", read)
         }
     }, [owner])
-    async function sync(key: string, raw: string, form: FormData) {
+    async function sync(key: string, raw: string, form: FormData, date?: string) {
         setBusy(true)
         try {
             if (localStorage.getItem(key) !== raw) {
@@ -43,7 +43,8 @@ export function PendingRolls({ owner }: { owner: string }) {
             if (res.status !== 204) setMessage("Check your sign-in and current roll. A changed roll cannot be overwritten. Review before discarding.")
             else {
                 removeUnchangedRoll(key, raw)
-                location.reload()
+                if (date) location.replace("/attendance?date=" + date)
+                else location.reload()
             }
         } catch { setMessage("Could not sync. Check your connection and device storage.") }
         finally { setBusy(false) }
@@ -53,10 +54,12 @@ export function PendingRolls({ owner }: { owner: string }) {
         <h2 className="font-semibold">{rolls.length} pending group {rolls.length === 1 ? "roll" : "rolls"} on this device</h2>
         {rolls.map(({ key: k, raw }) => {
             const roll = readQueuedRoll(owner, k, raw)
-            const summary = roll?.summary ?? "Damaged roll. Cannot sync."
+            const summary = roll
+                ? (roll.date ? roll.date + " · " : "") + roll.summary
+                : "Damaged roll. Cannot sync."
             return <div key={k} className="flex flex-wrap items-center gap-2">
                 <span>Session {k.slice(-8)} · {summary}</span>
-                {roll && <Button disabled={busy} onClick={() => sync(k, raw, roll.form)}>Sync</Button>}
+                {roll && <Button disabled={busy} onClick={() => sync(k, raw, roll.form, roll.date)}>Sync</Button>}
                 <Button disabled={busy} variant="outline" onClick={() => {
                     if (confirm("Discard this unsynced roll? " + summary)) {
                         try {

@@ -68,7 +68,7 @@ export async function Sessions({ day }: { day: string }) {
             return <article key={l.id + l.revision} className="space-y-3 border-t pt-4">
                 <h3 className="font-semibold">{l.time} {l.zone} · {title(l.groupId)} · {l.state} · {l.id.slice(-8)}</h3>
                 {active && day <= localDay(l.zone) && (members.length ?
-                    <SessionForm owner={teacherId} bulk actions={["Save roll", ...(saved.length ? ["Clear roll"] : []), ...(l.priorRoll ? ["Undo save"] : [])]}>
+                    <SessionForm owner={teacherId} rollDate={day} actions={["Save roll", ...(saved.length ? ["Clear roll"] : []), ...(l.priorRoll ? ["Undo save"] : [])]}>
                         {hidden}
                         {members.map(s => <label key={s.id} className="grid grid-cols-2 items-center gap-2">
                             <span className="break-words">{s.name}{marks.some(m => m.sessionKey === "daily" && m.studentId === s.id) && " · also marked in daily roll"}</span>
