@@ -23,6 +23,16 @@ databaseTest("matches literal punctuation in roster searches and assistant draft
         const form = new FormData()
         form.set("question", "reminder for A_B")
         expect((await ask([], form)).map(a => a.href)).toEqual(["/students/literal-match"])
+        form.set("question", "progress for A_B")
+        expect((await ask([], form))[0].text).toContain("0 classes with 0 absences")
+        await prisma.attendance.createMany({ data: (["PRESENT", "ABSENT", "HOLIDAY"] as const).map((status, i) => ({
+            studentId: "literal-match", date: new Date(Date.UTC(2026, 0, i + 1)), status,
+        })) })
+        expect((await ask([], form))[0].text).toContain("1 class with 1 absence")
+        form.set("question", "progress for A")
+        const matches = await ask([], form)
+        expect(matches).toHaveLength(3)
+        expect(matches.every(a => a.text.startsWith("Multiple matches"))).toBe(true)
     } finally {
         await prisma.student.deleteMany({ where: { teacherId } })
         await prisma.teacher.delete({ where: { id: teacherId } })

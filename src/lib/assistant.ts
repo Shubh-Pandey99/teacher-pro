@@ -30,11 +30,8 @@ export function lessonSummary(l: Lesson) {
     return l.day + " · " + l.time + " " + l.zone + " · " + l.group.course.name + " / " + l.group.name + " · " + l.state
 }
 
-export function answerFor(s: Learner, kind: "dues" | "progress" | "reminder" | "balance") {
+export function answerFor(s: Learner, kind: "dues" | "reminder" | "balance") {
     const { paid, total, due, credit } = ledger(s)
-    const present = s.attendance.filter(a => a.status === "PRESENT").length
-    const absent = s.attendance.filter(a => a.status === "ABSENT").length
-    if (kind === "progress") return s.name + " has attended " + present + " classes with " + absent + " absences across all recorded dates."
     if (kind === "reminder") return due ? "Hello, the outstanding balance for " + s.name + " is ₹" + due.toFixed(2) +
         ". Please share the payment reference if already paid. Thank you." : "No reminder needed for " + s.name + "."
     if (kind === "dues" && !due) return ""
