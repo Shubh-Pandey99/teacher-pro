@@ -72,6 +72,8 @@ Branch from current `main` and open a focused pull request linked to its issue. 
 
 The [CI workflow](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. For README-only changes, it checks the file and whitespace. All other changes run the full suite. The full suite audits the lockfile, installs locked dependencies, validates Prisma, applies migrations to a disposable PostgreSQL database, checks schema drift, lints, tests and builds. Workflow changes also run actionlint and offline preview tests.
 
+CI rejects high and critical advisories without exceptions. Prisma 6.19.3 pins older dependencies in `@prisma/config`. The scoped npm overrides in `package.json` keep `deepmerge-ts` and `effect` patched. Recheck both pins when updating Prisma and remove each override once the upstream dependency passes the audit on its own.
+
 Both **TeacherPro CI** and **Preview Validation** must pass. A waiting preview approval is optional. See [preview recovery](DEPLOYMENT.md#conditional-merge-check) if an approved attempt fails. Merging to `main` triggers automatic production deployment. The badge tracks CI on `main`. Verify the deployed commit and app health separately in [deployment checks](DEPLOYMENT.md#production-checks).
 
 Run unit tests without database writes. The five database tests are intentionally skipped in this mode.
