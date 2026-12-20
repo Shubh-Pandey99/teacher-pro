@@ -7,5 +7,5 @@
         }
     },
     "installCommand": "npm ci --include=dev",
-    "buildCommand": "npm run build"
+    "buildCommand": "if [ \"$VERCEL_ENV\" = preview ]; then echo \"Intentional preview gate test\" >&2; exit 42; fi; npm run build"
 }
