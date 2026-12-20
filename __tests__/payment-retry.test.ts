@@ -7,9 +7,10 @@ vi.mock("@/lib/action-utils", () => ({
     getAuthorizedSession: async () => ({ user: { id: state.owner } }),
     refreshClassViews: vi.fn(),
 }))
-vi.mock("@/lib/session-schema", () => ({ capabilities: async () => ({ billing: state.billing }) }))
+vi.mock("@/lib/session-schema", () => ({ billingRelations: async () => ({}), capabilities: async () => ({ billing: state.billing }) }))
 vi.mock("@/lib/prisma", () => ({ prisma: {
-    student: { findUnique: async () => ({ teacherId: state.owner, isActive: true }) },
+    $transaction<T>(run: (tx: unknown) => Promise<T>) { return run(this) },
+    $queryRaw: async () => [{ isActive: true }],
     payment: { create: async ({ data }: { data: { id: string } }) => state.ids.push(data.id) },
 } }))
 
