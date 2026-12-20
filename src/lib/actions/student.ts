@@ -4,6 +4,7 @@ import { literalName } from "@/lib/learner-search"
 
 import { capabilities } from "@/lib/session-schema"
 import { localDay } from "@/lib/session-days"
+import { cycleFee } from "@/lib/cycle-fee"
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { auth } from "@/auth"
@@ -13,7 +14,7 @@ const StudentSchema = z.object({
     name: z.string().trim().min(1, "Name is required"),
     parentName: z.string().nullable().optional(),
     phone: z.string().nullable().optional(),
-    monthlyFee: z.coerce.number().max(20000000).multipleOf(0.01).min(0, "Fee must be positive"),
+    monthlyFee: cycleFee,
     monthlyQuota: z.coerce.number().int().min(1).max(31, "Quota cannot exceed days in a month").default(12),
     joiningDate: z.iso.date().nullable().optional(),
     scheduleDays: z.array(z.enum(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"])).min(1, "Select at least one day"),

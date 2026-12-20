@@ -37,9 +37,11 @@ jobs:
           set -euo pipefail
           api="repos/$GITHUB_REPOSITORY"
           # GitHub can auto-create an environment without protection rules.
-          if ! gh api "$api/actions/runs/$GITHUB_RUN_ID/approvals" |
-            jq -e 'any(.[]; .state == "approved" and any(.environments[]; .name == "preview"))' >/dev/null; then
-            echo "::error::No preview approval found. Configure Required reviewers under Settings > Environments > preview."
+          reviews=$(gh api "$api/actions/runs/$GITHUB_RUN_ID/approvals")
+          # GitHub preserves the configured capitalization in review history.
+          if ! jq -e 'any(.[]; .state == "approved" and
+            any(.environments[]; (.name | ascii_downcase) == "preview"))' <<< "$reviews" >/dev/null; then
+            echo "::error::No approved review for the preview environment on this run. Check the run's deployment review history."
             exit 1
           fi
           current=$(gh api "$api/pulls/$PR" --jq 'select(.state == "open" and .draft == false) | .head.sha')

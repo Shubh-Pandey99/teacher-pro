@@ -4,6 +4,7 @@ import React, { useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { localDay } from "@/lib/session-days"
+import { cycleFee } from "@/lib/cycle-fee"
 import { useForm, DefaultValues, Resolver, SubmitHandler } from "react-hook-form"
 import { z } from "zod"
 import { Button } from "@/components/ui/button"
@@ -28,7 +29,7 @@ const formSchema = z.object({
     }),
     parentName: z.string().optional(),
     phone: z.string().optional(),
-    monthlyFee: z.coerce.number().min(0),
+    monthlyFee: cycleFee,
     monthlyQuota: z.coerce.number().int().min(1).max(31, "Quota cannot exceed 31 days"),
     joiningDate: z.string().optional(),
     scheduleDays: z.array(z.string()).refine((value) => value.length > 0, {
@@ -181,7 +182,7 @@ export function StudentForm({ student, defaults, isEditing = false }: StudentFor
                         <FormItem>
                             <FormLabel>Fee per cycle (₹)</FormLabel>
                             <FormControl>
-                                <Input type="number" readOnly={isEditing} step="0.01" {...field} />
+                                <Input type="number" required min="0" max="20000000" readOnly={isEditing} step="0.01" {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>

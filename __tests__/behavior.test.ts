@@ -55,3 +55,27 @@ describe("Student Behavior", () => {
         expect(result.validationErrors?.name).toBeDefined()
     })
 })
+
+it.each([null, "", "  ", "-1", "0.001", "20000000.01"])("rejects an invalid or missing cycle fee (%s)", async fee => {
+    vi.mocked(prisma.student.create).mockClear()
+    const form = new FormData()
+    form.set("name", "Test")
+    form.set("monthlyQuota", "12")
+    form.set("scheduleDays", "MON")
+    if (fee !== null) form.set("monthlyFee", fee)
+    const result = await createStudent(form)
+    expect(result.validationErrors?.monthlyFee).toBeDefined()
+    expect(prisma.student.create).not.toHaveBeenCalled()
+})
+
+it.each(["0", "12.01", "20000000"])("accepts an explicit cycle fee of %s", async fee => {
+    const form = new FormData()
+    form.set("name", "Test")
+    form.set("monthlyQuota", "12")
+    form.set("scheduleDays", "MON")
+    form.set("monthlyFee", fee)
+    expect((await createStudent(form)).success).toBe(true)
+    expect(prisma.student.create).toHaveBeenLastCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ monthlyFee: Number(fee) }),
+    }))
+})
