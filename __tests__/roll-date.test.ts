@@ -1,11 +1,12 @@
 // @vitest-environment node
-import { expect, it, vi } from "vitest"
+import { databaseTest } from "./database"
+import { expect, vi } from "vitest"
 import { prisma } from "@/lib/prisma"
 import { getAttendanceByDate } from "@/lib/actions/attendance"
 
 vi.mock("@/lib/action-utils", () => ({ getAuthorizedSession: async () => ({ user: { id: "roll-owner" } }) }))
 
-it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgres:ci_only@localhost:5432/teacherpro_test"].includes(process.env.DATABASE_URL ?? ""))("uses the selected roll date for eligibility, quota and progress", async () => {
+databaseTest("uses the selected roll date for eligibility, quota and progress", async () => {
     const teacherId = "roll-owner"
     const id = "roll-student"
     await prisma.teacher.create({ data: { id: teacherId, email: "roll@example.invalid", password: "unused" } })

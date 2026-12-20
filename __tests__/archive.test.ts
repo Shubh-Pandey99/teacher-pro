@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { addPayment, deletePayment, getRecentPayments } from "@/lib/actions/fees"
-import { expect, it, vi } from "vitest"
+import { databaseTest } from "./database"
+import { expect, vi } from "vitest"
 import { prisma } from "@/lib/prisma"
 import { setStudentActive } from "@/lib/actions/student"
 import { getMonthlyReport } from "@/lib/actions/reports"
@@ -8,7 +9,7 @@ import { upsertAttendance } from "@/lib/actions/attendance"
 vi.mock("@/auth", () => ({ auth: async () => ({ user: { id: "archive-owner" } }) }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
-it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgres:ci_only@localhost:5432/teacherpro_test"].includes(process.env.DATABASE_URL ?? ""))("retains archived marks and net receipts, isolates owners and restores", async () => {
+databaseTest("retains archived marks and net receipts, isolates owners and restores", async () => {
     const owner = "archive-owner"
     const other = "archive-other"
     const date = new Date("2025-04-01")
@@ -48,7 +49,7 @@ it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgre
     }
 })
 
-it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgres:ci_only@localhost:5432/teacherpro_test"].includes(process.env.DATABASE_URL ?? ""))("rejects joining dates after a daily mark, session or agreement without changing schedules", async () => {
+databaseTest("rejects joining dates after a daily mark, session or agreement without changing schedules", async () => {
     const { updateStudent } = await import("@/lib/actions/student")
     const id = "join-test"
     const teacherId = "archive-owner"
@@ -74,7 +75,7 @@ it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgre
     }
 })
 
-it.skipIf(!["postgresql://studio@127.0.0.1:5470/postgres", "postgresql://postgres:ci_only@localhost:5432/teacherpro_test"].includes(process.env.DATABASE_URL ?? ""))("requires current confirmation before saving a second monthly rate", async () => {
+databaseTest("requires current confirmation before saving a second monthly rate", async () => {
     const { changeBilling } = await import("@/lib/actions/agreements")
     const teacherId = "archive-owner"
     const studentId = "rate-test"
