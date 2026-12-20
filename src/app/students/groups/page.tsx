@@ -4,6 +4,8 @@ import { getCourses } from "@/lib/courses"
 import { getStudents } from "@/lib/actions/student"
 import { GroupForm } from "./group-form"
 
+export const dynamic = "force-dynamic"
+
 function NameField({ name, label }: { name: string; label: string }) {
     return (
         <label className="min-w-0 flex-auto basis-40 space-y-2 text-sm">
