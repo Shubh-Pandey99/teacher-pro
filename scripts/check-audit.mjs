@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs"
 const exceptions = new Map([
     ["deepmerge-ts", "GHSA-ggr8-5vv4-36mx"],
     ["effect", "GHSA-7589-6fvf-x4pw"],
-    ["shadcn/node_modules/zod", "GHSA-mrhx-c7xc-m3w5"],
 ])
 const until = Date.parse("2027-01-20T00:00:00Z")
 const report = JSON.parse(readFileSync(0, "utf8"))
