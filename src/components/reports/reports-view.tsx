@@ -71,8 +71,8 @@ export function ReportsView({ data, summary, month, year }: {
                     Outstanding balances only
                 </label>
                 {dueOnly && <p className="px-4 pb-3 text-xs text-muted-foreground">Totals cover all students. CSV includes only the rows shown.</p>}
-                <Table className="studio-report">
-                    <TableHeader>
+                <Table className="studio-report" aria-label="Monthly student report">
+                    <TableHeader className="max-[68rem]:sr-only">
                         <TableRow>
                             {["Student", "Attendance", "Current cycle", "Current fee", "Net received (IST)", "Net assigned", "Current dues", "Current status"].map(label => (
                                 <TableHead key={label}>{label}</TableHead>
