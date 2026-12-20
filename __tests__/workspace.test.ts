@@ -43,6 +43,7 @@ describe("workspace ownership and defaults", () => {
 
     it.each([
         ["name", " "], ["defaultFee", "-1"], ["defaultFee", ""],
+        ["defaultFee", "20000001"],
         ["defaultQuota", "0"], ["defaultQuota", "1.5"], ["defaultQuota", "32"],
     ])("rejects invalid %s (%s)", async (key, value) => {
         const form = settings()
