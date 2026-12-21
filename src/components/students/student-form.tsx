@@ -195,7 +195,7 @@ export function StudentForm({ student, defaults, isEditing = false }: StudentFor
                         <FormItem>
                             <FormLabel>Classes per cycle</FormLabel>
                             <FormControl>
-                                <Input type="number" readOnly={isEditing} step="0.01" {...field} />
+                                <Input type="number" required min="1" max="31" readOnly={isEditing} step="1" {...field} />
                             </FormControl>
                             <FormDescription>
                                 {isEditing ? "Change pricing from the student profile." : "A new fee is due when the next cycle starts."}

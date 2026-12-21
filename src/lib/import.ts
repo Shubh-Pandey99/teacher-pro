@@ -22,3 +22,18 @@ export function review(rows: Row[], existing: { name: string; phone: string | nu
         return ""
     })
 }
+
+// Compare actual cells. A single quoted CSV field can contain every header name.
+export function rosterRows(matrix: unknown[][]): Row[] {
+    const [header, ...data] = matrix
+    const columns = ["name", "phone", "fee", "quota", "days"]
+    if (header?.length !== columns.length ||
+        columns.some((name, i) => String(header[i]).trim().toLowerCase() !== name) ||
+        data.length < 1 || data.length > 200) throw new Error("Invalid roster layout")
+    return data.map(row => {
+        if (row.length !== columns.length) throw new Error("Invalid roster row")
+        const [name, phone, fee, quota, rawDays] = row.map(value => String(value ?? "").trim())
+        const days = [...new Set(rawDays.toUpperCase().split(/\s+/))].join(" ")
+        return { name, phone, fee, quota, days }
+    })
+}
