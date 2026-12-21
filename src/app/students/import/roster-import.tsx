@@ -29,15 +29,12 @@ export function RosterImport({ existing }: { existing: { name: string; phone: st
             const matrix: unknown[][] = file.name.toLowerCase().endsWith(".xlsx")
                 ? await (await import("read-excel-file/browser")).readSheet(file, 1)
                 : (await import("csv-parse/browser/esm/sync")).parse(await file.text(), { bom: true, skip_empty_lines: true })
-            const [header,...data] = matrix.map(row => row.map(v => String(v ?? "").trim()))
-            if (header.join(",").toLowerCase() !== "name,phone,fee,quota,days" || !data.length ||
-                data.length > 200 || data.some(r => r.length !== 5)) throw new Error()
-            const parsed = data.map(([name, phone, fee, quota, days]) => ({ name, phone, fee, quota, days: days.toUpperCase() }))
-            const { review } = await import("@/lib/import")
+            const { review, rosterRows } = await import("@/lib/import")
+            const parsed = rosterRows(matrix)
             setIssues(review(parsed, existing))
             setRows(parsed)
         } catch {
-            setError("Use the five sample columns, 1–200 rows and a file under 1 MB.")
+            setError("Use the five sample columns, 1–200 rows and a file up to 1 MB.")
         } finally { setBusy(false) }
     }
     return <section className="glass space-y-4 rounded-xl p-4">

@@ -1,5 +1,5 @@
 import { it, expect } from "vitest"
-import { review } from "@/lib/import"
+import { review, rosterRows } from "@/lib/import"
 import { whatsappUrl } from "@/lib/utils"
 
 it("flags duplicates in a file and across existing records, plus invalid amounts and days", () => {
@@ -30,4 +30,19 @@ it("never creates a recipient by stripping arbitrary characters", () => {
     for (const value of ["", "123", "9876543210 ext 2", "+0 9876543210", "91+9876543210", "1234567890123456"]) {
         expect(whatsappUrl(value)).toBeNull()
     }
+})
+
+const headers = ["name", "phone", "fee", "quota", "days"]
+const cells = ["Sample", null, 800, 8, "mon  WED mon"]
+
+it("requires five separate header cells and matching data columns", () => {
+    expect(() => rosterRows([[headers.join(",")], cells])).toThrow()
+    expect(() => rosterRows([headers, cells.slice(1)])).toThrow()
+    expect(() => rosterRows([headers, ...Array(201).fill(cells)])).toThrow()
+})
+
+it("previews each scheduled day once and still flags unknown weekdays", () => {
+    const rows = rosterRows([headers, cells, [...cells.slice(0, 4), "mon NONE"]])
+    expect(rows[0]).toEqual({ name: "Sample", phone: "", fee: "800", quota: "8", days: "MON WED" })
+    expect(review(rows, [])).toEqual(["", "Check days"])
 })
